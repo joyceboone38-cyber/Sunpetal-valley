@@ -55,7 +55,7 @@ export function buildSeabed(scene) {
       // One calm meadow: soft light and shade drifting across it, no hard patches.
       c.copy(grass).lerp(grassLight,smooth(-.2,.6,n1)*.75).lerp(grassDeep,smooth(.1,.9,-n1)*.55);
       c.lerp(teal,smooth(.5,1,n2)*.18);
-      colors[i*3]=c.r*.13;colors[i*3+1]=c.g*.13;colors[i*3+2]=c.b*.13; // the game's sun is strong, so the sand is dimmed
+      colors[i*3]=c.r*.2;colors[i*3+1]=c.g*.2;colors[i*3+2]=c.b*.2; // the game's sun is strong, so the sand is dimmed
     }
     geo.setAttribute('color',new T.BufferAttribute(colors,3));
     geo.computeVertexNormals();
@@ -69,7 +69,7 @@ export function buildSeabed(scene) {
     for(let i=0;i<500;i++)blade(r()*512,r()*512,6+r()*8,(r()-.5)*.6,Math.floor(120+r()*40),1.6);
     for(let i=0;i<90;i++){g.fillStyle=`rgb(${150+r()*40|0},${150+r()*40|0},${150+r()*40|0})`;const cx=r()*512,cy=r()*512;for(const [ox,oy] of [[0,0],[-512,0],[0,-512],[-512,-512]]){g.beginPath();g.arc(cx+ox,cy+oy,2+r()*2,0,6.3);g.fill();}}
     const grassMap=new T.CanvasTexture(cv);grassMap.wrapS=grassMap.wrapT=T.RepeatWrapping;grassMap.repeat.set(size/4,size/4);grassMap.anisotropy=4;grassMap.colorSpace=T.SRGBColorSpace;
-    const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:grassMap,roughness:.95,metalness:0,fog:false}));
+    const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:grassMap,roughness:.95,metalness:0}));
     mesh.receiveShadow=true;mesh.name='Seabed';
     group.add(mesh);
   }
@@ -381,18 +381,18 @@ export function buildSeabed(scene) {
     };
     const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),p=new T.Vector3(),s=new T.Vector3(),col=new T.Color();
     // Faceted rocks.
-    const rocks=place(150,6,62);
+    const rocks=place(60,6,62);
     const rockMesh=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.8,flatShading:true}),rocks.length);
     const rockTones=['#a9adb4','#9a9ea6','#b8b0a8','#8d9aa6','#a79fb0'].map(hex);
     rocks.forEach(([x,z],i)=>{
-      const k=.5+rng()*1.5;e.set((rng()-.5)*.4,rng()*6.28,(rng()-.5)*.4);q.setFromEuler(e);
+      const k=.4+rng()*.9;e.set((rng()-.5)*.4,rng()*6.28,(rng()-.5)*.4);q.setFromEuler(e);
       p.set(x,k*.3,z);s.set(k*(1+rng()*.8),k*(.55+rng()*.5),k*(1+rng()*.8));m.compose(p,q,s);rockMesh.setMatrixAt(i,m);
       rockMesh.setColorAt(i,col.copy(rockTones[Math.floor(rng()*rockTones.length)]).multiplyScalar((.9+rng()*.2)*.45));
     });
     group.add(rockMesh);
     // Branching coral: rounded stems with round tips.
     const coralTones=['#ff8fb4','#ff6fb8','#5fd9cb','#ffaa78','#b790ff'].map(hex);
-    const clusters=place(40,6.5,60);
+    const clusters=place(16,6.5,60);
     const stems=[];
     clusters.forEach(([x,z])=>{
       const tone=coralTones[Math.floor(rng()*coralTones.length)],base=.7+rng()*1.3;
@@ -416,7 +416,7 @@ export function buildSeabed(scene) {
     });
     group.add(stemMesh,tipMesh);
     // Kelp: tall, thin and swaying.
-    const kelpPts=place(55,6,64);
+    const kelpPts=place(0,6,64);
     const kelp=new T.InstancedMesh(new T.CylinderGeometry(.05,.16,1,6,6),new T.MeshStandardMaterial({color:hex('#4aa87a'),roughness:.7}),kelpPts.length);
     kelp.userData.items=kelpPts.map(([x,z])=>({x,z,h:2+rng()*3.2,ph:rng()*6.28}));
     state.kelp=kelp;group.add(kelp);

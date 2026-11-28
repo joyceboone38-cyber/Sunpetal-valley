@@ -1301,8 +1301,8 @@ export function createReef(canvas, places) {
     // Sunny magic: in the town and on the Homebase the haze clears to a bright sky, the sea life stays.
     const sunny=inCottage?0:1;
     scene.fog.color.lerp(skyFog,sunny*.92);
-    scene.fog.near=T.MathUtils.lerp(scene.fog.near,70,sunny);
-    scene.fog.far=T.MathUtils.lerp(scene.fog.far,260,sunny);
+    scene.fog.near=T.MathUtils.lerp(scene.fog.near,45,sunny);
+    scene.fog.far=T.MathUtils.lerp(scene.fog.far,165,sunny);
     underwater.setSunny?.(sunny);
     scene.background.copy(scene.fog.color);
     shafts.visible=quality!=='low';
