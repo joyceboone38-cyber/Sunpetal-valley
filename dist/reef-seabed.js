@@ -499,20 +499,47 @@ export function buildSeabed(scene) {
     }catch(e){/* the kit is optional */}
   }
 
-  // Terrain tiles: Joyce's grass blocks laid edge to edge as the Homebase lawn, tops flush with the meadow.
-  async function buildLawn(){
+  // Terrain tiles: Joyce's real 3D grass blocks, laid edge to edge on a fixed grid in a patch that follows the player.
+  // Only the leafy top of each tile is kept and instanced, and tiles stay off paths, pads, the pond and the lagoon.
+  const tiles={mesh:null,span:6,cells:'',max:64};
+  async function buildTiles(){
     try{
       const {scene:tile}=await loadReefModel('./environment/props/terrain-tile.glb');
-      const box=new T.Box3().setFromObject(tile),size=box.getSize(new T.Vector3());
-      const span=5,k=span/size.x;
-      for(let i=0;i<2;i++)for(let j=0;j<2;j++){
-        const m=tile.clone(true);m.scale.setScalar(k);
-        m.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.8);}});
-        const h=new T.Group();h.add(m);
-        m.position.set(-(box.min.x+box.max.x)/2*k,-box.max.y*k+.32,-(box.min.z+box.max.z)/2*k);
-        h.position.set(-75+i*span,0,-9.5+j*span);group.add(h);
+      let src=null;tile.traverse(o=>{if(o.isMesh&&!src)src=o;});
+      if(!src)return;
+      const g=src.geometry,pos=g.attributes.position,idx=g.index.array,keep=[];
+      g.computeBoundingBox();
+      for(let i=0;i<idx.length;i+=3){
+        const y=(pos.getY(idx[i])+pos.getY(idx[i+1])+pos.getY(idx[i+2]))/3;
+        if(y>.2)keep.push(idx[i],idx[i+1],idx[i+2]);
       }
-    }catch(e){}
+      const top=g.clone();top.setIndex(keep);
+      const w=g.boundingBox.max.x-g.boundingBox.min.x,k=tiles.span/w;
+      top.translate(-(g.boundingBox.min.x+g.boundingBox.max.x)/2,-.3,-(g.boundingBox.min.z+g.boundingBox.max.z)/2);
+      top.scale(k,k,k);
+      const mat=src.material.clone();mat.color?.multiplyScalar(.62);mat.side=T.FrontSide;
+      const mesh=new T.InstancedMesh(top,mat,tiles.max);
+      mesh.frustumCulled=false;mesh.count=0;mesh.name='Terrain tiles';
+      group.add(mesh);tiles.mesh=mesh;
+    }catch(e){/* tiles are optional */}
+  }
+  function placeTiles(px,pz){
+    const t=tiles.mesh;if(!t)return;
+    const sp=tiles.span,gx=Math.round((px-seabedFrame.x)/sp),gz=Math.round((pz-seabedFrame.z)/sp);
+    const key=gx+','+gz;if(key===tiles.cells)return;tiles.cells=key;
+    let n=0;
+    for(let dz=-4;dz<=4&&n<tiles.max;dz++)for(let dx=-4;dx<=4&&n<tiles.max;dx++){
+      const cx=(gx+dx)*sp,cz=(gz+dz)*sp;
+      const h=sp/2+.7;
+      if(Math.hypot(dx,dz)>4.2)continue;
+      let clear=true;for(const ox of [-1,-.5,0,.5,1])for(const oz of [-1,-.5,0,.5,1])if(walkDistance(cx+ox*h,cz+oz*h)<.5){clear=false;break;}
+      if(!clear)continue;
+      if(Math.hypot((cx-pond.x),(cz-pond.z))<pond.r+sp)continue;
+      if(Math.hypot((cx-lagoon.x)/(lagoon.rx+sp),(cz-lagoon.z)/(lagoon.rz+sp))<1)continue;
+      if(Math.hypot(cx+75,(cz-2.2))<27)continue;
+      tmpM.makeTranslation(cx,.3,cz);t.setMatrixAt(n++,tmpM);
+    }
+    t.count=n;t.instanceMatrix.needsUpdate=true;
   }
 
   function buildProps(){
@@ -558,7 +585,7 @@ export function buildSeabed(scene) {
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    loadGround();buildPaths();buildBridge();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();buildTown();buildKit();buildLawn();
+    loadGround();buildPaths();buildBridge();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();buildTown();buildKit();buildTiles();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
@@ -566,8 +593,9 @@ export function buildSeabed(scene) {
     ensureLoaded:load,
     ensureGround:loadGround,
     group,
-    tick(time){
+    tick(time,px,pz){
       if(!state.loaded)return;
+      if(px!==undefined)placeTiles(px,pz);
       for(const p of state.props)p.update(time);
       for(const d of state.drifters){const a=d.phase+time*d.speed*6.28;d.holder.position.set(d.x+Math.cos(a)*d.r,d.y+Math.sin(time*.4+d.phase)*d.bob,d.z+Math.sin(a)*d.r*.7);}
       if(state.lagoon)state.lagoon.material.emissiveIntensity=.09+Math.sin(time*1.1)*.03;

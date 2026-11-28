@@ -1274,7 +1274,7 @@ export function createReef(canvas, places) {
     if(!inCottage){
       farmArea.update(crops,reduceMotion);
       farmArea.tick?.(dt,t);
-      plaza.tick(t);
+      plaza.tick(t,player.x,player.z);
       underwater.update(t,camera,{domElement:canvas});
       seaLife?.update(t,dt);
       farmBedBoxes.forEach((box,index)=>{box.max.y=(crops[index]?.s??0)>=2?.95:.5;});
