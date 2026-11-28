@@ -70,32 +70,35 @@ export function buildSeabed(scene) {
   // Sand paths and plazas: smooth ribbons and discs laid just above the meadow, with a tan verge, so the edges stay crisp.
   function buildPaths(){
     const rng=rngFrom(31);
-    const mk=(color,lift,widen,offset)=>{
-      const pos=[],idx=[];
+    const cobble=new T.TextureLoader().load('./environment/path-cobble.jpg');cobble.wrapS=cobble.wrapT=T.RepeatWrapping;cobble.colorSpace=T.SRGBColorSpace;cobble.anisotropy=8;
+    const mk=(color,lift,widen,offset,tex)=>{
+      const pos=[],idx=[],uv=[];
       for(const path of seabedSamples){
         const base=pos.length/3;
         path.samples.forEach((sm,i)=>{
           const w=(path.w+widen)/2+noise(sm.x*1.3,sm.z*1.3)*.28;
           const nx=Math.cos(sm.heading),nz=-Math.sin(sm.heading);
           pos.push(sm.x+nx*w,lift,sm.z+nz*w, sm.x-nx*w,lift,sm.z-nz*w);
+          const run=(sm.d!==undefined?sm.d:i*.5)/(path.w*3.125);uv.push(0,run,1,run);
           if(i>0){const a=base+(i-1)*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
         });
       }
       for(const pad of seabedPads){
         const base=pos.length/3,seg=64;
-        pos.push(pad.x,lift,pad.z);
-        for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2,r=pad.r+widen/2+noise(pad.x+Math.cos(a)*9,pad.z+Math.sin(a)*9)*.3;pos.push(pad.x+Math.cos(a)*r,lift,pad.z+Math.sin(a)*r);}
+        pos.push(pad.x,lift,pad.z);uv.push(.5,.5);
+        for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2,r=pad.r+widen/2+noise(pad.x+Math.cos(a)*9,pad.z+Math.sin(a)*9)*.3;pos.push(pad.x+Math.cos(a)*r,lift,pad.z+Math.sin(a)*r);uv.push(.5+Math.cos(a)*r/3.4,.5+Math.sin(a)*r/10.5);}
         for(let k=0;k<seg;k++)idx.push(base,base+k+2,base+k+1);
       }
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.BufferAttribute(new Float32Array(pos),3));
+      g.setAttribute('uv',new T.BufferAttribute(new Float32Array(uv),2));
       g.setIndex(idx);g.computeVertexNormals();
       for(let i=0;i<g.attributes.normal.count;i++)g.attributes.normal.setXYZ(i,0,1,0);
-      const mat=new T.MeshStandardMaterial({color:hex(color),roughness:.95,polygonOffset:true,polygonOffsetFactor:offset,polygonOffsetUnits:offset,side:T.DoubleSide});
+      const mat=new T.MeshStandardMaterial({color:tex?new T.Color(.62,.6,.58):hex(color),map:tex||null,roughness:.95,polygonOffset:true,polygonOffsetFactor:offset,polygonOffsetUnits:offset,side:T.DoubleSide});
       const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh);
     };
     mk('#6b5230',.02,1.1,-2);   // tan verge
-    mk('#9c8656',.045,0,-5);     // sand
+    mk('#9c8656',.045,0,-5,cobble);     // sand
     // Paler paving in the middle of the plaza.
     const paving=new T.Mesh(new T.CircleGeometry(8.4,64),new T.MeshStandardMaterial({color:hex('#b49a60'),roughness:.9,polygonOffset:true,polygonOffsetFactor:-8,polygonOffsetUnits:-8}));
     paving.rotation.x=-Math.PI/2;paving.position.set(0,.07,0);group.add(paving);
