@@ -440,7 +440,7 @@ export function buildSeabed(scene) {
 
   // Joyce's animated props: blossom trees, crystal clusters, cloud jellyfish and drifting pastel clouds.
   // prop-motion.js moves them from the model's own _MOTION data. Each is scaled to a height in metres.
-  async function placeProp(file,{x,z,height,y=0,yaw=0,drift}){
+  async function placeProp(file,{x,z,height,y=0,yaw=0,drift,dim=1}){
     try{
       const {scene:model}=await loadReefModel('./environment/props/'+file);
       const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3());
@@ -450,6 +450,7 @@ export function buildSeabed(scene) {
       model.position.set(-(box.min.x+box.max.x)/2*k,-box.min.y*k,-(box.min.z+box.max.z)/2*k);
       holder.add(model);holder.position.set(x,y,z);holder.rotation.y=yaw;
       state.props.push(animateProps(model));
+      if(dim!==1)model.traverse(o=>{if(o.isMesh&&o.material?.color)o.material.color.multiplyScalar(dim);});
       if(drift)state.drifters.push({holder,...drift,x,z,y});
       group.add(holder);
     }catch(e){/* a missing prop is skipped */}
@@ -459,6 +460,49 @@ export function buildSeabed(scene) {
     for(let i=0;i<30&&walkDistance(x,z)<gap;i++){const d=Math.hypot(x,z)||1;x+=x/d*.8;z+=z/d*.8;}
     return [x,z];
   };
+  // Joyce's buildings, one on each pad, with their doors turned to the fountain.
+  function buildTown(){
+    const face=(x,z)=>Math.atan2(-x,-z);
+    const town=[['whimsical-cottage.glb',-26,8,7.2],['farmhouse.glb',-6,-25,8],['timber-cottage.glb',21,-14,8],['blossom-pavilion.glb',31,7,7],['museum.glb',15,29,12.5]];
+    town.forEach(([file,x,z,h])=>placeProp(file,{x,z,height:h,yaw:face(x,z),dim:BUILDING_DIM}));
+  }
+  const BUILDING_DIM=.8;
+
+  // The forest kit: pines, round trees, apple bushes, benches and signposts, each cloned from one download.
+  async function buildKit(){
+    try{
+      const {scene:kit}=await loadReefModel('./environment/props/forest-kit.glb');
+      const byName={};kit.traverse(o=>{if(o.name&&!byName[o.name])byName[o.name]=o;});
+      const rng=rngFrom(404);
+      const spot=(minR,maxR,gap)=>{
+        for(let t=0;t<60;t++){
+          const a=rng()*6.283,d=minR+rng()*(maxR-minR),x=Math.cos(a)*d-10,z=Math.sin(a)*d*.9;
+          if(walkDistance(x,z)<gap||Math.hypot(x-pond.x,(z-pond.z)/.8)<pond.r+4||Math.hypot((x-lagoon.x)/(lagoon.rx+4),(z-lagoon.z)/(lagoon.rz+4))<1||Math.hypot(x+75,(z-2.2)*1.1)<26)continue;
+          return [x,z];
+        }
+        return null;
+      };
+      const put=(name,x,z,height,yaw=0)=>{
+        const src=byName[name];if(!src)return;
+        const m=src.clone(true);m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);m.updateMatrixWorld(true);
+        const box=new T.Box3().setFromObject(m),size=box.getSize(new T.Vector3());
+        const k=height/Math.max(size.y,1e-6);
+        m.scale.setScalar(k);
+        m.position.set(-(box.min.x+box.max.x)/2*k,-box.min.y*k,-(box.min.z+box.max.z)/2*k);
+        m.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.85);}});
+        const holder=new T.Group();holder.add(m);holder.position.set(x,0,z);holder.rotation.y=yaw;group.add(holder);
+      };
+      for(let i=0;i<11;i++){const s2=spot(38,80,7);if(s2)put('pine_tree',s2[0],s2[1],7+rng()*3,rng()*6);}
+      for(let i=0;i<10;i++){const s2=spot(30,75,7);if(s2)put('round_tree',s2[0],s2[1],6+rng()*2.5,rng()*6);}
+      for(let i=0;i<9;i++){const s2=spot(12,60,4.5);if(s2)put('apple_bush',s2[0],s2[1],1.8+rng()*.8,rng()*6);}
+      for(let i=0;i<7;i++){const s2=spot(14,60,4.5);if(s2)put('bush',s2[0],s2[1],1.5+rng()*.7,rng()*6);}
+      for(let i=0;i<5;i++){const s2=spot(20,65,5);if(s2)put('small_rocks',s2[0],s2[1],1+rng()*.6,rng()*6);}
+      // Benches round the fountain, facing it, and two signposts.
+      [145,236,300].forEach(deg=>{const a=deg*Math.PI/180,x=Math.cos(a)*8.4,z=Math.sin(a)*8.4;put('bench',x,z,1.5,Math.atan2(-x,-z));});
+      put('signpost',3.4,37,2.6,Math.PI);put('signpost',-33.5,11,2.6,-1.2);
+    }catch(e){/* the kit is optional */}
+  }
+
   function buildProps(){
     const trees=[['pink-blossom-tree.glb',-14,-8,7.5],['blossom-tree.glb',13,-4,7],['pink-blossom-tree.glb',9,14,6.5],['blossom-tree.glb',-13,20,7],
       ['pink-blossom-tree.glb',-4,36,6.5],['blossom-tree.glb',6,38,6],['pink-blossom-tree.glb',-36,-8,8],['blossom-tree.glb',37,-9,8],['pink-blossom-tree.glb',-12,-30,7]];
@@ -502,7 +546,7 @@ export function buildSeabed(scene) {
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    loadGround();buildPaths();buildBridge();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();
+    loadGround();buildPaths();buildBridge();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();buildTown();buildKit();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
