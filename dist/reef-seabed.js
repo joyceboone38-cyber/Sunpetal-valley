@@ -49,7 +49,7 @@ export function buildSeabed(scene) {
       const near=walkDistance(x,z);
       const dune=(noise(x*.7,z*.7)*.34+noise(x*.23+9,z*.23)*.55);
       const hold=smooth(1.2,6,near); // flat under and just beside the boardwalks
-      pos.setY(i,(dune-.1)*hold*smooth(2,28,Math.hypot(x,z-6)*.7+near*.3)*smooth(13,19,Math.hypot(x+75,z-2.2))*smooth(.9,1.4,Math.hypot((x-lagoon.x)/(lagoon.rx+2),(z-lagoon.z)/(lagoon.rz+2)))-.02);
+      pos.setY(i,(dune-.1)*hold*smooth(2,28,Math.hypot(x,z-6)*.7+near*.3)*smooth(13,19,Math.hypot(x+75,z-2.2))*smooth(.9,1.4,Math.hypot((x-lagoon.x)/(lagoon.rx+2),(z-lagoon.z)/(lagoon.rz+2)))-.02-1.0*(1-smooth(.55,1.2,Math.hypot((x-lagoon.x)/(lagoon.rx+.6),(z-lagoon.z)/(lagoon.rz+.6)))));
       // Seaside Haven look: lush green meadow, warm sand paths with a wobbly edge, a darker tan verge.
       const n1=noise(x*.9+3,z*.9-5),n2=noise(x*.55-8,z*.55+4),wob=noise(x*1.7,z*1.7)*.45;
       // One calm meadow: soft light and shade drifting across it, no hard patches.
@@ -84,7 +84,7 @@ export function buildSeabed(scene) {
           const nx=Math.cos(sm.heading),nz=-Math.sin(sm.heading);
           const run=(i*.5)/(path.w*3.125);
           for(let c=0;c<=cols;c++){const f=1-2*c/cols;pos.push(sm.x+nx*w*f,lift,sm.z+nz*w*f);uv.push(c/cols,run);}
-          if(di>0)for(let c=0;c<cols;c++){const a=base+(di-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
+          if(di>0&&!(Math.hypot((sm.x-lagoon.x)/(lagoon.rx+.8),(sm.z-lagoon.z)/(lagoon.rz+.8))<1))for(let c=0;c<cols;c++){const a=base+(di-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
         });
       }
       for(const pad of seabedPads){
@@ -232,12 +232,12 @@ export function buildSeabed(scene) {
   }
 
   // The Homebase bridge: a calm lagoon channel crossed by a flat wooden bridge with railings (no steps).
-  const lagoon={x:-44,z:5.5,rx:3.8,rz:7};
+  const lagoon={x:-44,z:5.5,rx:3.8,rz:7,y:-.5};
   function buildBridge(){
     // The lagoon: a rippling surface. The mesh moves in gentle waves and a ripple pattern drifts across it.
     const rings=26,seg=72,wp=[],wuv=[],wi=[];
-    wp.push(lagoon.x,.06,lagoon.z);wuv.push(.5,.5);
-    for(let r=1;r<=rings;r++)for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2,rr=r/rings;wp.push(lagoon.x+Math.cos(a)*lagoon.rx*rr,.06,lagoon.z+Math.sin(a)*lagoon.rz*rr);wuv.push(.5+Math.cos(a)*rr*.5,.5+Math.sin(a)*rr*.5);}
+    wp.push(lagoon.x,lagoon.y,lagoon.z);wuv.push(.5,.5);
+    for(let r=1;r<=rings;r++)for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2,rr=r/rings;wp.push(lagoon.x+Math.cos(a)*lagoon.rx*rr,lagoon.y,lagoon.z+Math.sin(a)*lagoon.rz*rr);wuv.push(.5+Math.cos(a)*rr*.5,.5+Math.sin(a)*rr*.5);}
     for(let k=0;k<seg;k++)wi.push(0,k+2,k+1);
     for(let r=1;r<rings;r++)for(let k=0;k<seg;k++){const a=1+(r-1)*(seg+1)+k,b=a+seg+1;wi.push(a,a+1,b,a+1,b+1,b);}
     const wg=new T.BufferGeometry();
@@ -635,7 +635,7 @@ export function buildSeabed(scene) {
       const lw=state.lagoonWave;
       if(lw){
         const arr=lw.geo.attributes.position.array,base=lw.base;
-        for(let i=0;i<arr.length;i+=3){const x=base[i],z=base[i+2];arr[i+1]=.06+Math.sin(x*1.4+time*1.5)*.035+Math.sin(z*1.9-time*1.2+x*.5)*.03+Math.sin((x+z)*.8+time*.8)*.02;}
+        for(let i=0;i<arr.length;i+=3){const x=base[i],z=base[i+2];arr[i+1]=lagoon.y+Math.sin(x*1.4+time*1.5)*.035+Math.sin(z*1.9-time*1.2+x*.5)*.03+Math.sin((x+z)*.8+time*.8)*.02;}
         lw.geo.attributes.position.needsUpdate=true;lw.geo.computeVertexNormals();
         lw.rip.offset.set(time*.03,time*.045);
       }
