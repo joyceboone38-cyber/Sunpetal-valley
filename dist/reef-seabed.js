@@ -501,7 +501,7 @@ export function buildSeabed(scene) {
 
   // Terrain tiles: Joyce's real 3D grass blocks, laid edge to edge on a fixed grid in a patch that follows the player.
   // Only the leafy top of each tile is kept and instanced, and tiles stay off paths, pads, the pond and the lagoon.
-  const tiles={mesh:null,span:6,cells:'',max:64};
+  const tiles={mesh:null,span:4.2,cells:'',max:72};
   async function buildTiles(){
     try{
       const {scene:tile}=await loadReefModel('./environment/props/terrain-tile.glb');
@@ -528,11 +528,11 @@ export function buildSeabed(scene) {
     const sp=tiles.span,gx=Math.round((px-seabedFrame.x)/sp),gz=Math.round((pz-seabedFrame.z)/sp);
     const key=gx+','+gz;if(key===tiles.cells)return;tiles.cells=key;
     let n=0;
-    for(let dz=-4;dz<=4&&n<tiles.max;dz++)for(let dx=-4;dx<=4&&n<tiles.max;dx++){
+    for(let dz=-5;dz<=5&&n<tiles.max;dz++)for(let dx=-5;dx<=5&&n<tiles.max;dx++){
       const cx=(gx+dx)*sp,cz=(gz+dz)*sp;
-      const h=sp/2+.7;
-      if(Math.hypot(dx,dz)>4.2)continue;
-      let clear=true;for(const ox of [-1,-.5,0,.5,1])for(const oz of [-1,-.5,0,.5,1])if(walkDistance(cx+ox*h,cz+oz*h)<.5){clear=false;break;}
+      const h=sp/2;
+      if(Math.hypot(dx,dz)>4.9)continue;
+      let clear=walkDistance(cx,cz)>h*.5;for(const ox of [-1,0,1])for(const oz of [-1,0,1])if(clear&&walkDistance(cx+ox*h,cz+oz*h)<-.9)clear=false;
       if(!clear)continue;
       if(Math.hypot((cx-pond.x),(cz-pond.z))<pond.r+sp)continue;
       if(Math.hypot((cx-lagoon.x)/(lagoon.rx+sp),(cz-lagoon.z)/(lagoon.rz+sp))<1)continue;
