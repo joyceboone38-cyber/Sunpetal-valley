@@ -116,6 +116,22 @@ function makeWater(R){
         vec3 horizon=vec3(.62,.86,.96),zenith=vec3(.28,.62,.93);
         vec3 sky=mix(horizon,zenith,smoothstep(.0,.75,d.y));
         sky+=vec3(1.,.96,.82)*pow(max(0.,dot(d,normalize(vec3(.35,.8,-.3)))),64.)*.9+vec3(1.,.95,.8)*sun*.25;
+        // Magic in the sky: a lilac band, a slow shimmering ribbon of light and twinkling stars even by day.
+        float lil=smoothstep(.05,.3,d.y)*smoothstep(.62,.3,d.y);
+        sky=mix(sky,vec3(.66,.6,.96),lil*.16);
+        float ang=atan(d.z,d.x);
+        float rib=smoothstep(.2,.36,d.y)*smoothstep(.62,.42,d.y)*(.5+.5*sin(ang*3.+time*.12+sin(ang*7.+time*.2)));
+        sky=mix(sky,mix(vec3(.55,1.,.92),vec3(1.,.75,.95),.5+.5*sin(ang*2.-time*.1)),rib*.26);
+        vec3 s1=d*64.;vec3 id1=floor(s1);vec3 f1=fract(s1)-.5;
+        float h1=fract(sin(dot(id1,vec3(12.9898,78.233,37.719)))*43758.5453);
+        float tw1=pow(max(0.,sin(time*(1.3+h1*2.2)+h1*40.)),5.);
+        float st1=smoothstep(.13,0.,length(f1))*step(.955,h1)*tw1;
+        vec3 s2=d*24.;vec3 id2=floor(s2);vec3 f2=fract(s2)-.5;
+        float h2=fract(sin(dot(id2,vec3(39.346,11.135,83.155)))*43758.5453);
+        float tw2=pow(max(0.,sin(time*(1.1+h2*1.5)+h2*30.)),4.);
+        float crs=max(smoothstep(.035,0.,abs(f2.x))*smoothstep(.32,0.,abs(f2.y)),smoothstep(.035,0.,abs(f2.y))*smoothstep(.32,0.,abs(f2.x)));
+        float st2=(crs+smoothstep(.1,0.,length(f2))*.8)*step(.975,h2)*tw2;
+        sky+=vec3(1.,.97,1.)*(st1*1.3+st2*2.0)*smoothstep(.04,.45,d.y);
         c=mix(c,sky,sunny);
         gl_FragColor=vec4(c,1.);
       }`

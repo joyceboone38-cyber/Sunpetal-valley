@@ -64,10 +64,11 @@ function makeSchools(gltf,R,center,floorY,uniforms,perSchool){
   });
   const dummy=new T.Object3D(),p=new T.Vector3(),q=new T.Vector3(),o=new T.Vector3();
   const at=(path,a,out)=>out.set(center.x+Math.cos(a)*path.r,path.y+Math.sin(a*2*path.wob)*path.ay,center.z+Math.sin(a)*path.rz);
-  return {group,update(t){
-    for(const s of schools){
+  const centers=schools.map(()=>new T.Vector3());
+  return {group,centers,update(t){
+    let ci=0;for(const s of schools){
       const a=s.path.start+t*s.path.speed;
-      at(s.path,a,p);at(s.path,a+.02*Math.sign(s.path.speed),q);
+      at(s.path,a,p);at(s.path,a+.02*Math.sign(s.path.speed),q);centers[ci++]?.copy(p);
       dummy.position.copy(p);dummy.lookAt(q);const heading=dummy.quaternion.clone();
       for(let i=0;i<s.n;i++){
         o.copy(s.offsets[i]).applyQuaternion(heading);
@@ -184,12 +185,57 @@ function makeJellies(R,center,floorY,count,uniforms){
   const jel=[];for(let i=0;i<count;i++){const a=rand(0,6.28),d=R*rand(.7,2.2);
     jel.push({a,d,y:floorY+R*rand(.15,1.3),size:R*rand(.035,.07),drift:rand(-.02,.02),bob:rand(.15,.35),ph:ph[i],tilt:rand(-.25,.25)});}
   const dummy=new T.Object3D();
-  return {group:mesh,update(t){
+  const points=jel.map(()=>new T.Vector3());
+  return {group:mesh,points,update(t){
     jel.forEach((j,i)=>{const a=j.a+t*j.drift;const pulse=Math.sin((t+j.ph)*2.1);
       dummy.position.set(center.x+Math.cos(a)*j.d,j.y+Math.sin(t*j.bob+j.ph)*R*.05+Math.max(0,pulse)*R*.008,center.z+Math.sin(a)*j.d);
-      dummy.rotation.set(j.tilt,a,j.tilt*.5);dummy.scale.setScalar(j.size);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+      points[i].copy(dummy.position);dummy.rotation.set(j.tilt,a,j.tilt*.5);dummy.scale.setScalar(j.size);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
     mesh.instanceMatrix.needsUpdate=true;
   }};
+}
+
+
+// ---------------- magic sparkle trails: every swimmer leaves a drifting glitter wake ----------------
+function makeSparkles(count){
+  const geo=new T.BufferGeometry();
+  const pos=new Float32Array(count*3),birth=new Float32Array(count).fill(-1e4),col=new Float32Array(count*3),size=new Float32Array(count),seed=new Float32Array(count);
+  geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('aBirth',new T.BufferAttribute(birth,1));
+  geo.setAttribute('aColor',new T.BufferAttribute(col,3));geo.setAttribute('aSize',new T.BufferAttribute(size,1));geo.setAttribute('aSeed',new T.BufferAttribute(seed,1));
+  const mat=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,fog:false,uniforms:{uTime:{value:0}},
+    vertexShader:`attribute float aBirth,aSize,aSeed;attribute vec3 aColor;uniform float uTime;varying vec3 vCol;varying float vA,vSeed;
+      void main(){
+        float age=uTime-aBirth;float life=2.6;float k=clamp(age/life,0.,1.);
+        vec3 p=position;p.y+=age*.35;p.x+=sin(age*1.7+aSeed*6.)*.25*k;p.z+=cos(age*1.4+aSeed*5.)*.25*k;
+        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
+        float tw=.6+.4*sin(age*9.+aSeed*40.);
+        vA=(age<0.||age>life)?0.:(1.-k)*smoothstep(0.,.12,age)*tw;vCol=aColor;vSeed=aSeed;
+        gl_PointSize=clamp(aSize*(1.-k*.4)*900./max(-mv.z,1.),0.,72.);
+      }`,
+    fragmentShader:`varying vec3 vCol;varying float vA,vSeed;
+      void main(){
+        if(vA<=.001)discard;
+        vec2 q=gl_PointCoord-.5;
+        float core=smoothstep(.2,0.,length(q));
+        float arms=max(smoothstep(.03,0.,abs(q.x))*smoothstep(.5,0.,abs(q.y)),smoothstep(.03,0.,abs(q.y))*smoothstep(.5,0.,abs(q.x)));
+        float glow=smoothstep(.5,0.,length(q))*.6;
+        float a=clamp(core+arms*.9+glow,0.,1.)*vA;
+        vec3 c=mix(vCol,vec3(1.),core*.55);
+        gl_FragColor=vec4(c,a);
+      }`
+  });
+  const points=new T.Points(geo,mat);points.frustumCulled=false;points.renderOrder=8;points.name='Sparkle trails';
+  const palette=[[1,.62,.88],[.55,.95,1],[1,.88,.5],[.78,.65,1],[.7,1,.82],[1,1,1]];
+  let head=0,now=0;
+  return {points,
+    emit(x,y,z,sz){
+      const i=head;head=(head+1)%count;
+      pos[i*3]=x;pos[i*3+1]=y;pos[i*3+2]=z;birth[i]=now;seed[i]=Math.random();
+      const c=palette[Math.floor(Math.random()*palette.length)];col.set(c,i*3);size[i]=sz*(.7+Math.random()*.6);
+      geo.attributes.position.needsUpdate=geo.attributes.aBirth.needsUpdate=geo.attributes.aColor.needsUpdate=geo.attributes.aSize.needsUpdate=geo.attributes.aSeed.needsUpdate=true;
+    },
+    update(t){now=t;mat.uniforms.uTime.value=t;}
+  };
 }
 
 export async function loadSeaLife(scene,{center=new T.Vector3(),radius=10,floorY,basePath='assets/sea-life/',quality='high'}={}){
@@ -213,7 +259,11 @@ export async function loadSeaLife(scene,{center=new T.Vector3(),radius=10,floorY
   if(humpBuf)swimmers.push(await makePropSwimmer(loader,humpBuf,{length:R*.9,path:P(R*1.75,R*1.6,fy+R*.6,R*.12,.03,3.6),bank:.15}));
   if(spermBuf&&!low)swimmers.push(await makePropSwimmer(loader,spermBuf,{length:R*.6,path:P(R*1.5,R*1.8,fy+R*.3,R*.1,-.035,1.4),bank:.12}));
   swimmers.forEach(s=>root.add(s.root));
-  const p=new T.Vector3(),q=new T.Vector3();
+  const sparkles=makeSparkles(low?500:1100);root.add(sparkles.points);
+  const sbox=new T.Box3(),ssize=new T.Vector3();
+  swimmers.forEach(s=>{sbox.setFromObject(s.root);sbox.getSize(ssize);s.len=Math.max(ssize.length()*.5,1.5);s.carry=0;});
+  const fwd=new T.Vector3();
+  const p=new T.Vector3(),q=new T.Vector3();let fishTrail=0,jellyTrail=0;
   return {
     root,
     update(seconds,delta=1/60){
@@ -223,7 +273,19 @@ export async function loadSeaLife(scene,{center=new T.Vector3(),radius=10,floorY
         pathPoint(s.path,a,p);pathPoint(s.path,a+.03*dir,q);
         s.root.position.copy(p);s.root.lookAt(q);s.root.rotateZ(-dir*s.bank);
         s.mixer.update(delta);if(s.life)s.life.update(seconds);
+        // Glitter wake: a handful of sparkles a second along the body, more on the big ones.
+        fwd.copy(q).sub(p).normalize();
+        s.carry+=delta*(16+s.len*2.2);
+        while(s.carry>1){s.carry-=1;
+          const along=-(.05+Math.random()*.75)*s.len,rr=s.len*(.2+Math.random()*.22);
+          const th=Math.random()*6.283,ph=Math.acos(2*Math.random()-1);
+          sparkles.emit(p.x+fwd.x*along+Math.sin(ph)*Math.cos(th)*rr,p.y+fwd.y*along+Math.cos(ph)*rr*.8,p.z+fwd.z*along+Math.sin(ph)*Math.sin(th)*rr,.9+Math.min(s.len*.07,1.2));}
       }
+      sparkles.update(seconds);
+      fishTrail+=delta*10;
+      while(fishTrail>1){fishTrail-=1;const sc=fish?.centers?.[Math.floor(Math.random()*fish.centers.length)];if(sc)sparkles.emit(sc.x+(Math.random()-.5)*2,sc.y+(Math.random()-.5),sc.z+(Math.random()-.5)*2,.5);}
+      jellyTrail+=delta*6;
+      while(jellyTrail>1){jellyTrail-=1;const jp=jellies.points?.[Math.floor(Math.random()*jellies.points.length)];if(jp)sparkles.emit(jp.x,jp.y-.3,jp.z,.5);}
     },
     dispose(){scene.remove(root);}
   };
