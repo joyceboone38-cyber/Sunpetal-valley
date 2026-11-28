@@ -24,7 +24,7 @@ const farmWest = -95; // the Homebase sits well away from the plaza, reached by 
 const farmIsland = {
   x:farmWest,z:4.2,scale:28,
   arrival:{x:farmWest+8.84,z:5.6},
-  bounds:{left:farmWest-12.6,right:farmWest+12.6,back:4.2-13.3,front:4.2+13.3},
+  bounds:{left:farmWest-13.8,right:farmWest+12.6,back:4.2-12.6,front:4.2+5.6},
   ellipse:{rx:11.2,rz:11.7}
 };
 // Joyce's Conch Shell Home sits at the back of the Homebase island. Offsets are metres from the island centre.

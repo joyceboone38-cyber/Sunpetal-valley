@@ -105,18 +105,31 @@ export function buildFarmIsland(scene,layout,materials){
       group.add(home);
     }).catch(()=>{});
   }
-  // The Homebase is a flat wooden deck on the seabed: no island model, no steps.
+  // The Homebase is a flat wooden deck on the meadow, sized to fit the home and plots, with a stone rim and a ring of bushes.
+  const deckC={x:-.8,z:-3.6,rx:12.4,rz:8.8};
   const wood=new T.MeshStandardMaterial({color:'#6b4a30',roughness:.8});
   const deck=new T.Mesh(new T.CylinderGeometry(1,1.03,.12,64),wood);
-  deck.scale.set(farmIsland.ellipse.rx+1.2,1,farmIsland.ellipse.rz+1.2);
-  deck.position.y=groundY-.06;deck.receiveShadow=true;deck.name='Homebase deck';
-  group.add(deck);
+  deck.scale.set(deckC.rx,1,deckC.rz);deck.position.set(deckC.x,groundY-.06,deckC.z);
+  deck.receiveShadow=true;deck.name='Homebase deck';group.add(deck);
   const boardMat=new T.MeshStandardMaterial({color:'#8a6240',roughness:.78});
-  for(let z=-farmIsland.ellipse.rz+.3;z<=farmIsland.ellipse.rz-.2;z+=.55){
-    const half=Math.sqrt(Math.max(0,1-(z/(farmIsland.ellipse.rz+1))**2))*(farmIsland.ellipse.rx+1)-.2;
+  for(let z=-deckC.rz+.3;z<=deckC.rz-.2;z+=.55){
+    const half=Math.sqrt(Math.max(0,1-(z/deckC.rz)**2))*deckC.rx-.25;
     if(half<.6)continue;
     const board=new T.Mesh(new T.BoxGeometry(half*2,.02,.46),boardMat);
-    board.position.set(0,groundY-.005,z);board.receiveShadow=true;group.add(board);
+    board.position.set(deckC.x,groundY-.005,deckC.z+z);board.receiveShadow=true;group.add(board);
+  }
+  const rim=new T.Mesh(new T.TorusGeometry(1,.035,8,72),new T.MeshStandardMaterial({color:'#a89a84',roughness:.85}));
+  rim.rotation.x=Math.PI/2;rim.scale.set(deckC.rx+.1,deckC.rz+.1,1);rim.position.set(deckC.x,groundY,deckC.z);group.add(rim);
+  // Bushes round the edge, leaving a gap on the east side where the bridge path arrives.
+  const bushMat=new T.MeshStandardMaterial({color:'#2d6f35',roughness:.9,flatShading:true});
+  for(let i=0;i<34;i++){
+    const a=i/34*Math.PI*2;
+    if(Math.cos(a)>.78&&Math.abs(Math.sin(a))<.45)continue;
+    const k=.55+((i*37)%10)/16;
+    const bush=new T.Mesh(new T.IcosahedronGeometry(1,1),bushMat);
+    bush.scale.set(k*1.2,k*.8,k*1.1);
+    bush.position.set(deckC.x+Math.cos(a)*(deckC.rx+1.1),groundY+k*.45,deckC.z+Math.sin(a)*(deckC.rz+1.1));
+    group.add(bush);
   }
   state.loaded=true;
 
