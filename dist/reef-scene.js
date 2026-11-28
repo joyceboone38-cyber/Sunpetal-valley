@@ -1132,6 +1132,24 @@ export function createReef(canvas, places) {
   const seaCenter=new T.Vector3(-20,0,2); // the middle of the seabed town
   const underwater=createUnderwaterEnvironment(scene,{center:seaCenter,radius:34,floorY:-3,lights:false,ownFog:false,quality});
   // Sea creatures (needs assets/sea-life/*.glb; the game runs fine without them).
+  // The old plaza (coral beds, Moonlace path, plots, courtyard bits) overlaps the new seabed town, so it is parked far below once.
+  let oldPlazaRetired=false;
+  const keepNames=new Set(['Luma','Pearl Reef Sanctuary (farm)','Farm Island crossing','Sunpetal effects']);
+  const retireOldPlaza=()=>{
+    if(oldPlazaRetired)return;
+    oldPlazaRetired=true;
+    const townBox=new T.Box3(new T.Vector3(-74,-20,-46),new T.Vector3(34,60,64));
+    const box=new T.Box3(),size=new T.Vector3();
+    for(const child of [...scene.children]){
+      if(child.isLight||child.isCamera||keepNames.has(child.name)||child===plaza.group||child===farmArea.group)continue;
+      if(child.name==='Sunpetal Seabed Town'||/sea life|underwater/i.test(child.name))continue;
+      box.setFromObject(child);
+      if(box.isEmpty())continue;
+      box.getSize(size);
+      if(size.x>85||size.z>85)continue;
+      if(box.intersectsBox(townBox)&&!(box.max.x<-44&&box.min.x>-72&&box.min.z>-12&&box.max.z<18))child.position.y-=1000;
+    }
+  };
   let seaLife=null,seaRequested=false;
   const startSeaLife=()=>{
     if(seaRequested)return;
@@ -1147,7 +1165,7 @@ export function createReef(canvas, places) {
   farmBedGlow.visible=false;
   const crossing=new T.Group();
   crossing.name='Farm Island crossing';
-  scene.add(crossing);
+  scene.add(crossing);crossing.visible=false; // the town is no longer joined to the Homebase by a bridge
   const dock=places.farmDock;
   for(let index=0;index<8;index++){
     box(crossing,wood,dock.x-.23-index*.28,.058,dock.z,.25,.095,1.54);
@@ -1240,7 +1258,7 @@ export function createReef(canvas, places) {
     const inCottage=space==='cottage';
     if(inCottage!==(lastSpace==='cottage')||lastSpace===undefined&&space==='farm'){
       farmArea.group.visible=!inCottage;
-      crossing.visible=!inCottage;
+      crossing.visible=false;
       cottageArea.visible=inCottage;
       focus.set(player.x,.7,player.z-1.8);
       resetCamera();
@@ -1382,7 +1400,7 @@ export function createReef(canvas, places) {
         mote.scale.setScalar(step===1||current?1:.52);
       }
     }
-    if(space!=='farm'){plaza.ensureLoaded();startSeaLife();} // the town and its sea life load once she leaves her Homebase
+    if(space!=='farm'){retireOldPlaza();plaza.ensureLoaded();startSeaLife();} // the town and its sea life load once she leaves her Homebase
     const overPlaza=player.x>=plazaLeft-1&&player.x<24;
     const inWater=space==='outdoor'&&(overPlaza?!places.onPlazaFloor(player.x,player.z):player.x<plazaLeft-1||player.x<7.4||Boolean(current))||Boolean(current);
     if(current||cooking||Math.hypot(player.vx,player.vz)>.34) fitting=false;

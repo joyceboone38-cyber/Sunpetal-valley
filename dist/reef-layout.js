@@ -18,7 +18,7 @@ const kitchen = { x: -112, z: -2.25 };
 const nook = onPlaza(-16.8,5);
 const cottageDoor = onPlaza(-16.5,-1.72);
 const farmDock = onPlaza(-19.6,4.6);
-const farmWest = -56.5;
+const farmWest = -70;
 // The Pearl Reef Sanctuary: one Meshy island, scaled by `scale`. Model coordinates times the
 // scale give metres from the island centre (x,z). Plots follow its 4 + 4 + 3 brown tiles.
 const farmIsland = {

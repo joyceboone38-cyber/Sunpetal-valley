@@ -71,7 +71,7 @@ export function boardwalkAt(worldX,worldZ){
   return false;
 }
 
-export const deckHeight=.16;
+export const deckHeight=.05; // boards sit almost flush with the sand: no steps
 export const seabedWorld=id=>{
   const pad=seabedPads.find(p=>p.id===id);
   return pad?{x:+(seabedFrame.x+pad.x).toFixed(2),z:+(seabedFrame.z+pad.z).toFixed(2)}:undefined;

@@ -90,7 +90,8 @@ export function buildSeabed(scene) {
     // Boardwalks: one board across the path every half metre, following the curve.
     seabedSamples.forEach((path,index)=>{
       for(const s of path.samples){
-        items.push({x:s.x,y:deckHeight+.012*index%.02-.05+.012,z:s.z,sx:path.w,sy:.1,sz:.44,ry:s.heading,tone:rng()});
+        if(seabedPads.some(pad=>Math.hypot(s.x-pad.x,s.z-pad.z)<pad.r+.2))continue; // no boards laid over a deck
+        items.push({x:s.x,y:deckHeight-.04,z:s.z,sx:path.w,sy:.1,sz:.44,ry:s.heading,tone:rng()});
       }
     });
     const planks=new T.InstancedMesh(plankGeo,mat,items.length);
@@ -110,16 +111,16 @@ export function buildSeabed(scene) {
     const base=new T.MeshStandardMaterial({color:woodDark,roughness:.9});
     for(const pad of seabedPads){
       const skirt=new T.Mesh(new T.CylinderGeometry(pad.r-.05,pad.r+.12,.1,56),base);
-      skirt.position.set(pad.x,.05,pad.z);group.add(skirt);
+      skirt.position.set(pad.x,-.02,pad.z);group.add(skirt);
       const rim=new T.Mesh(new T.TorusGeometry(pad.r-.02,.13,8,72),new T.MeshStandardMaterial({color:hex('#8c5c34'),roughness:.7}));
       rim.rotation.x=Math.PI/2;rim.position.set(pad.x,deckHeight-.015,pad.z);group.add(rim);
     }
     const beamGeo=new T.BoxGeometry(1,1,1);
     const beams=[];
-    seabedSamples.forEach(path=>{for(let i=0;i<path.samples.length;i+=3)beams.push({s:path.samples[i],w:path.w});});
+    seabedSamples.forEach(path=>{for(let i=0;i<path.samples.length;i+=3){const q=path.samples[i];if(seabedPads.some(pad=>Math.hypot(q.x-pad.x,q.z-pad.z)<pad.r+.6))continue;beams.push({s:q,w:path.w});}});
     const beam=new T.InstancedMesh(beamGeo,base,beams.length);
     beams.forEach((b,i)=>{
-      e.set(0,b.s.heading,0);q.setFromEuler(e);p.set(b.s.x,.075,b.s.z);s.set(b.w-.1,.15,.9);
+      e.set(0,b.s.heading,0);q.setFromEuler(e);p.set(b.s.x,.045,b.s.z);s.set(b.w-.1,.09,.9);
       m.compose(p,q,s);beam.setMatrixAt(i,m);
     });
     beam.instanceMatrix.needsUpdate=true;group.add(beam);
@@ -257,7 +258,7 @@ export function buildSeabed(scene) {
     };
     const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),p=new T.Vector3(),s=new T.Vector3(),col=new T.Color();
     // Faceted rocks.
-    const rocks=place(150,3.2,62);
+    const rocks=place(150,6,62);
     const rockMesh=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.8,flatShading:true}),rocks.length);
     const rockTones=['#a592d8','#8f7fc8','#b9a7e4','#7fb4c8','#c9a8d8'].map(hex);
     rocks.forEach(([x,z],i)=>{
@@ -268,7 +269,7 @@ export function buildSeabed(scene) {
     group.add(rockMesh);
     // Branching coral: rounded stems with round tips.
     const coralTones=['#ff8fb4','#ff6fb8','#5fd9cb','#ffaa78','#b790ff'].map(hex);
-    const clusters=place(95,2.4,60);
+    const clusters=place(95,6.5,60);
     const stems=[];
     clusters.forEach(([x,z])=>{
       const tone=coralTones[Math.floor(rng()*coralTones.length)],base=.7+rng()*1.3;
@@ -292,12 +293,12 @@ export function buildSeabed(scene) {
     });
     group.add(stemMesh,tipMesh);
     // Kelp: tall, thin and swaying.
-    const kelpPts=place(110,2.6,64);
+    const kelpPts=place(110,6,64);
     const kelp=new T.InstancedMesh(new T.CylinderGeometry(.05,.16,1,6,6),new T.MeshStandardMaterial({color:hex('#4aa87a'),roughness:.7}),kelpPts.length);
     kelp.userData.items=kelpPts.map(([x,z])=>({x,z,h:2+rng()*3.2,ph:rng()*6.28}));
     state.kelp=kelp;group.add(kelp);
     // Crystals near the plaza and the homes, like the glowing ones in the art.
-    const crystals=place(40,3,36);
+    const crystals=place(40,6,36);
     const cMesh=new T.InstancedMesh(new T.ConeGeometry(.28,1,6),new T.MeshStandardMaterial({color:hex('#9fe7ff'),emissive:hex('#5fd0ff'),emissiveIntensity:.55,roughness:.2,flatShading:true}),crystals.length);
     crystals.forEach(([x,z],i)=>{
       const h=.6+rng()*1.5;e.set((rng()-.5)*.5,rng()*6,(rng()-.5)*.5);q.setFromEuler(e);p.set(x,h/2,z);s.set(1,h,1);m.compose(p,q,s);cMesh.setMatrixAt(i,m);
@@ -337,9 +338,9 @@ export function buildSeabed(scene) {
   function buildProps(){
     const trees=[['pink-blossom-tree.glb',-14,-8,7.5],['blossom-tree.glb',13,-4,7],['pink-blossom-tree.glb',9,14,6.5],['blossom-tree.glb',-13,20,7],
       ['pink-blossom-tree.glb',-4,36,6.5],['blossom-tree.glb',6,38,6],['pink-blossom-tree.glb',-36,-8,8],['blossom-tree.glb',37,-9,8],['pink-blossom-tree.glb',-12,-30,7]];
-    trees.forEach(([file,x,z,h],i)=>{const [cx,cz]=clear(x,z,3.6);placeProp(file,{x:cx,z:cz,height:h,yaw:i*1.9});});
+    trees.forEach(([file,x,z,h],i)=>{const [cx,cz]=clear(x,z,6);placeProp(file,{x:cx,z:cz,height:h,yaw:i*1.9});});
     const crystals=[[-5,40],[5,40],[-4.5,30],[4.5,30],[-4.5,20],[4.5,20],[-13,-1],[13,-1],[-8,-14],[8,-12]];
-    crystals.forEach(([x,z],i)=>{const [cx,cz]=clear(x,z,2.9);placeProp('crystal-cluster.glb',{x:cx,z:cz,height:2.1,yaw:i*.7});});
+    crystals.forEach(([x,z],i)=>{const [cx,cz]=clear(x,z,4.2);placeProp('crystal-cluster.glb',{x:cx,z:cz,height:2.1,yaw:i*.7});});
     [[-8,6,-6,.8],[10,-3,-9,.65],[-3,-12,8,.9],[6,18,5,.75]].forEach(([x,z,r,sp],i)=>
       placeProp('cloud-jelly.glb',{x,z,height:1.3,y:9+i*1.2,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
     [[0,-6,18,16],[-18,10,21,13],[20,6,19,14]].forEach(([x,z,y,w],i)=>

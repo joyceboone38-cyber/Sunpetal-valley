@@ -78,7 +78,7 @@ export function buildFarmIsland(scene,layout,materials){
   group.name='Pearl Reef Sanctuary (farm)';
   group.position.set(farmIsland.x,0,farmIsland.z);
   scene.add(group);
-  const field=createField(group,fieldPlots,farmIsland,{overlay:true,scale:plotScale*farmIsland.scale/16});
+  const field=createField(group,fieldPlots,farmIsland,{overlay:false,scale:plotScale*farmIsland.scale/16});
   const groundY=.074; // where the plot tops sit in the game world
   const state={life:null,viewHeight:800,time:0,loaded:false};
 
@@ -105,29 +105,20 @@ export function buildFarmIsland(scene,layout,materials){
       group.add(home);
     }).catch(()=>{});
   }
-  loadReefModel('./environment/pearl-reef-sanctuary.glb').then(async({scene:model})=>{
-    model.name='Pearl Reef Sanctuary';
-    model.scale.setScalar(farmIsland.scale);
-    model.position.y=groundY-sanctuaryPlotTop*farmIsland.scale;
-    model.traverse(object=>{if(object.isMesh)object.receiveShadow=true;});
-    group.add(model);
-    state.loaded=true;
-    try{
-      const {animateMeshyIsland}=await import('./reef-sanctuary-motion.js');
-      state.life=animateMeshyIsland(model,{float:false});
-      state.life.setViewHeight(state.viewHeight);
-      // Keep the original pearly pink, lilac and teal: a slight saturation lift and a soft glow.
-      model.traverse(object=>{
-        if(!object.isMesh||!object.material?.color)return;
-        const hsl={};
-        object.material.color.getHSL(hsl);
-        object.material.color.setHSL(hsl.h,Math.min(1,hsl.s*1.15),hsl.l*.94);
-        object.material.envMapIntensity=.75;
-      });
-    }catch(error){
-      // The island still shows without its motion.
-    }
-  }).catch(()=>{fallback.visible=true;});
+  // The Homebase is a flat wooden deck on the seabed: no island model, no steps.
+  const wood=new T.MeshStandardMaterial({color:'#6b4a30',roughness:.8});
+  const deck=new T.Mesh(new T.CylinderGeometry(1,1.03,.12,64),wood);
+  deck.scale.set(farmIsland.ellipse.rx+1.2,1,farmIsland.ellipse.rz+1.2);
+  deck.position.y=groundY-.06;deck.receiveShadow=true;deck.name='Homebase deck';
+  group.add(deck);
+  const boardMat=new T.MeshStandardMaterial({color:'#8a6240',roughness:.78});
+  for(let z=-farmIsland.ellipse.rz+.3;z<=farmIsland.ellipse.rz-.2;z+=.55){
+    const half=Math.sqrt(Math.max(0,1-(z/(farmIsland.ellipse.rz+1))**2))*(farmIsland.ellipse.rx+1)-.2;
+    if(half<.6)continue;
+    const board=new T.Mesh(new T.BoxGeometry(half*2,.02,.46),boardMat);
+    board.position.set(0,groundY-.005,z);board.receiveShadow=true;group.add(board);
+  }
+  state.loaded=true;
 
   return {group,
     update(tilesNow){field.update(tilesNow);},
