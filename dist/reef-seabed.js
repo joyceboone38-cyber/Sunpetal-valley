@@ -234,8 +234,24 @@ export function buildSeabed(scene) {
   // The Homebase bridge: a calm lagoon channel crossed by a flat wooden bridge with railings (no steps).
   const lagoon={x:-44,z:5.5,rx:3.8,rz:7};
   function buildBridge(){
-    const water=new T.Mesh(new T.CircleGeometry(1,48),new T.MeshStandardMaterial({color:hex('#1c6f9a'),emissive:hex('#2c9bd0'),emissiveIntensity:.18,roughness:.2,polygonOffset:true,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
-    water.rotation.x=-Math.PI/2;water.scale.set(lagoon.rx,lagoon.rz,1);water.position.set(lagoon.x,.06,lagoon.z);group.add(water);
+    // The lagoon: a rippling surface. The mesh moves in gentle waves and a ripple pattern drifts across it.
+    const rings=26,seg=72,wp=[],wuv=[],wi=[];
+    wp.push(lagoon.x,.06,lagoon.z);wuv.push(.5,.5);
+    for(let r=1;r<=rings;r++)for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2,rr=r/rings;wp.push(lagoon.x+Math.cos(a)*lagoon.rx*rr,.06,lagoon.z+Math.sin(a)*lagoon.rz*rr);wuv.push(.5+Math.cos(a)*rr*.5,.5+Math.sin(a)*rr*.5);}
+    for(let k=0;k<seg;k++)wi.push(0,k+2,k+1);
+    for(let r=1;r<rings;r++)for(let k=0;k<seg;k++){const a=1+(r-1)*(seg+1)+k,b=a+seg+1;wi.push(a,a+1,b,a+1,b+1,b);}
+    const wg=new T.BufferGeometry();
+    wg.setAttribute('position',new T.BufferAttribute(new Float32Array(wp),3));
+    wg.setAttribute('uv',new T.BufferAttribute(new Float32Array(wuv),2));
+    wg.setIndex(wi);wg.computeVertexNormals();
+    const cv=document.createElement('canvas');cv.width=cv.height=256;const g2=cv.getContext('2d');
+    g2.fillStyle='#4f9fc8';g2.fillRect(0,0,256,256);
+    const rr2=rngFrom(91);
+    for(let i=0;i<70;i++){const cx=rr2()*256,cy=rr2()*256,rx=8+rr2()*22,ry=rx*(.35+rr2()*.4);g2.strokeStyle=`rgba(${200+rr2()*55|0},255,255,${.25+rr2()*.35})`;g2.lineWidth=1.5+rr2()*2;
+      for(const [ox,oy] of [[0,0],[-256,0],[0,-256],[-256,-256],[256,0],[0,256]]){g2.beginPath();g2.ellipse(cx+ox,cy+oy,rx,ry,rr2()*3,0,6.3);g2.stroke();}}
+    const rip=new T.CanvasTexture(cv);rip.wrapS=rip.wrapT=T.RepeatWrapping;rip.repeat.set(3,3);rip.colorSpace=T.SRGBColorSpace;
+    const water=new T.Mesh(wg,new T.MeshStandardMaterial({color:hex('#2a86b4'),map:rip,emissive:hex('#2c9bd0'),emissiveMap:rip,emissiveIntensity:.3,roughness:.12,metalness:.15,polygonOffset:true,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
+    group.add(water);state.lagoonWave={geo:wg,rip,base:wp.slice()};
     state.lagoon=water;
     placeFootbridge();
   }
@@ -246,7 +262,7 @@ export function buildSeabed(scene) {
       part.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.8);}});
       part.position.set(-(box.min.x+box.max.x)/2,-box.min.y,-(box.min.z+box.max.z)/2);
       const holder=new T.Group();holder.add(part);
-      holder.scale.set(10/1.9,2.0,4.2/1.18);holder.position.set(-44,.02,5.5);group.add(holder);
+      holder.scale.set(10/1.9,2.0,4.2/1.18);holder.position.set(-44,.02-.296*2.0,5.5);group.add(holder);
     }catch(e){/* the lagoon is still crossable */}
   }
 
@@ -619,7 +635,14 @@ export function buildSeabed(scene) {
       if(px!==undefined)placeTiles(px,pz);
       for(const p of state.props)p.update(time);
       for(const d of state.drifters){const a=d.phase+time*d.speed*6.28;d.holder.position.set(d.x+Math.cos(a)*d.r,d.y+Math.sin(time*.4+d.phase)*d.bob,d.z+Math.sin(a)*d.r*.7);}
-      if(state.lagoon)state.lagoon.material.emissiveIntensity=.09+Math.sin(time*1.1)*.03;
+      if(state.lagoon)state.lagoon.material.emissiveIntensity=.28+Math.sin(time*1.1)*.08;
+      const lw=state.lagoonWave;
+      if(lw){
+        const arr=lw.geo.attributes.position.array,base=lw.base;
+        for(let i=0;i<arr.length;i+=3){const x=base[i],z=base[i+2];arr[i+1]=.06+Math.sin(x*1.4+time*1.5)*.035+Math.sin(z*1.9-time*1.2+x*.5)*.03+Math.sin((x+z)*.8+time*.8)*.02;}
+        lw.geo.attributes.position.needsUpdate=true;lw.geo.computeVertexNormals();
+        lw.rip.offset.set(time*.03,time*.045);
+      }
       if(state.pond)state.pond.material.emissiveIntensity=.4+Math.sin(time*1.3)*.12;
       if(state.water)state.water.material.emissiveIntensity=.45+Math.sin(time*1.6)*.12;
       if(state.sparkle)state.sparkle.position.y=Math.sin(time*.35)*.25;

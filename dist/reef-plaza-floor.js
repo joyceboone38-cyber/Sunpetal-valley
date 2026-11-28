@@ -1,4 +1,4 @@
-import { boardwalkAt, deckHeight } from './reef-seabed-layout.js';
+import { boardwalkAt, deckHeight, bridgeDeckAt } from './reef-seabed-layout.js';
 // Floor heights of the Underwater Plaza, measured from its model: the highest upward-facing
 // surface in every 1 cm square of model space (192 x 192 cells over -0.96..0.96), in thousandths
 // of a model unit. -32768 marks open water. Cells are stored row by row (z, then x).
@@ -45,7 +45,7 @@ export function onPlazaFloor(x,z){return boardwalkAt(x,z);}
 const smooth=(value,low,high)=>{const t=Math.min(1,Math.max(0,(value-low)/(high-low)));return t*t*(3-2*t);};
 export function floorAt(x,z){
   // The town is on the sea floor: level ground, with the wooden boardwalks and decks a hand above it.
-  return boardwalkAt(x,z)?deckHeight:0;
+  return boardwalkAt(x,z)?deckHeight+bridgeDeckAt(x,z):0;
 }
 
 function plazaFloor(x,z){
