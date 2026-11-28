@@ -83,6 +83,6 @@ export const seabedWorld=id=>{
 export const seabedSolids=[
   {id:'fountain',x:0,z:0,r:4.4},
   {id:'boutique',x:-26,z:8,r:4.4},{id:'crafting',x:-6,z:-25,r:4.5},{id:'kitchen',x:21,z:-14,r:4},
-  {id:'potion',x:31,z:7,r:5.2},{id:'townhall',x:15,z:29,r:3.6}
+  {id:'potion',x:31,z:7,r:5.2},{id:'townhall',x:15,z:29,r:3.6},{id:'homeL',x:-33,z:-33,r:4.4},{id:'homeR',x:33,z:-33,r:4.2}
 ];
 export const seabedSolidsWorld=seabedSolids.map(o=>({...o,x:seabedFrame.x+o.x,z:seabedFrame.z+o.z}));

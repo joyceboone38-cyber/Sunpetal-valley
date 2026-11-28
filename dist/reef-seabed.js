@@ -463,7 +463,7 @@ export function buildSeabed(scene) {
   // Joyce's buildings, one on each pad, with their doors turned to the fountain.
   function buildTown(){
     const face=(x,z)=>Math.atan2(-x,-z);
-    const town=[['whimsical-cottage.glb',-26,8,7.2],['farmhouse.glb',-6,-25,8],['timber-cottage.glb',21,-14,8],['blossom-pavilion.glb',31,7,7],['museum.glb',15,29,12.5]];
+    const town=[['rosewood-boutique.glb',-26,8,7.6],['hearthforge-cottage.glb',-6,-25,7.6],['cozy-inn.glb',21,-14,7],['garden-cottage-store.glb',31,7,7.6],['starflag-manor.glb',15,29,8.6],['whimsical-cottage.glb',-33,-33,7.2],['timber-cottage.glb',33,-33,7.4]];
     town.forEach(([file,x,z,h])=>placeProp(file,{x,z,height:h,yaw:face(x,z),dim:BUILDING_DIM}));
   }
   const BUILDING_DIM=.8;
