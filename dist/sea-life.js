@@ -206,8 +206,8 @@ export async function loadSeaLife(scene,{center=new T.Vector3(),radius=10,floorY
     swimmers.push(await makeSwimmer(loader,mantaBuf,{length:R*.22,clip:/swim/i,path:P(R*1.3,R*1.6,fy+R*.95,R*.12,.07,3.7),bank:.5,speedScale:.8}));
     if(!low)swimmers.push(await makeSwimmer(loader,mantaBuf,{length:R*.17,clip:/swim/i,path:P(R*2.0,R*1.2,fy+R*.4,R*.1,-.07,2.9),bank:.5,speedScale:.85}));
   }
-  if(humpBuf)swimmers.push(await makePropSwimmer(loader,humpBuf,{length:R*.9,path:P(R*2.5,R*2.2,fy+R*.9,R*.15,.03,3.6),bank:.15}));
-  if(spermBuf&&!low)swimmers.push(await makePropSwimmer(loader,spermBuf,{length:R*.6,path:P(R*2.1,R*2.5,fy+R*.4,R*.12,-.035,1.4),bank:.12}));
+  if(humpBuf)swimmers.push(await makePropSwimmer(loader,humpBuf,{length:R*.9,path:P(R*1.75,R*1.6,fy+R*.6,R*.12,.03,3.6),bank:.15}));
+  if(spermBuf&&!low)swimmers.push(await makePropSwimmer(loader,spermBuf,{length:R*.6,path:P(R*1.5,R*1.8,fy+R*.3,R*.1,-.035,1.4),bank:.12}));
   swimmers.forEach(s=>root.add(s.root));
   const p=new T.Vector3(),q=new T.Vector3();
   return {
