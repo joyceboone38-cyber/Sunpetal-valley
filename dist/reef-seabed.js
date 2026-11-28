@@ -503,6 +503,22 @@ export function buildSeabed(scene) {
     }catch(e){/* the kit is optional */}
   }
 
+  // Terrain tiles: Joyce's grass blocks laid edge to edge as the Homebase lawn, tops flush with the meadow.
+  async function buildLawn(){
+    try{
+      const {scene:tile}=await loadReefModel('./environment/props/terrain-tile.glb');
+      const box=new T.Box3().setFromObject(tile),size=box.getSize(new T.Vector3());
+      const span=5,k=span/size.x;
+      for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+        const m=tile.clone(true);m.scale.setScalar(k);
+        m.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.8);}});
+        const h=new T.Group();h.add(m);
+        m.position.set(-(box.min.x+box.max.x)/2*k,-box.max.y*k+.32,-(box.min.z+box.max.z)/2*k);
+        h.position.set(-75+i*span,0,-9.5+j*span);group.add(h);
+      }
+    }catch(e){}
+  }
+
   function buildProps(){
     const trees=[['pink-blossom-tree.glb',-14,-8,7.5],['blossom-tree.glb',13,-4,7],['pink-blossom-tree.glb',9,14,6.5],['blossom-tree.glb',-13,20,7],
       ['pink-blossom-tree.glb',-4,36,6.5],['blossom-tree.glb',6,38,6],['pink-blossom-tree.glb',-36,-8,8],['blossom-tree.glb',37,-9,8],['pink-blossom-tree.glb',-12,-30,7]];
@@ -546,7 +562,7 @@ export function buildSeabed(scene) {
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    loadGround();buildPaths();buildBridge();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();buildTown();buildKit();
+    loadGround();buildPaths();buildBridge();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();buildTown();buildKit();buildLawn();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
