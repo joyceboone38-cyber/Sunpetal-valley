@@ -41,8 +41,9 @@ export function createField(parent,plots,origin,options={}) {
   ripple.rotateZ(pi/2);
   const holeGeometry=new T.SphereGeometry(1,16,10);
   const crumb=new T.SphereGeometry(1,8,6);
-  const sand=new T.MeshStandardMaterial({color:'#dd86ac',roughness:.97,emissive:'#ff8fb8',emissiveIntensity:.05});
-  const sandAlt=new T.MeshStandardMaterial({color:'#d77da5',roughness:.97,emissive:'#ff8fb8',emissiveIntensity:.05});
+  const sand=new T.MeshStandardMaterial({color:'#5e3f2a',roughness:.97});
+  const sandAlt=new T.MeshStandardMaterial({color:'#573925',roughness:.97});
+  const bedStone=new T.MeshStandardMaterial({color:'#8c867a',roughness:.9,flatShading:true});
   const addedTile=new T.MeshStandardMaterial({color:'#7d4f38',roughness:.92});
   const panelMaterial=new T.MeshStandardMaterial({color:'#6b4130',roughness:.95});
   const goldMaterial=new T.MeshStandardMaterial({color:'#f0cf7a',roughness:.3,metalness:.65,emissive:'#b8842a',emissiveIntensity:.25});
@@ -67,9 +68,9 @@ export function createField(parent,plots,origin,options={}) {
     harvest:new T.MeshBasicMaterial({color:'#ffe08a'})
   };
   const bits=[];
-  const furrow=new T.MeshStandardMaterial({color:'#cc7a9c',roughness:.98});
-  const soil=new T.MeshStandardMaterial({color:'#6e3447',roughness:.95});
-  const soilWet=new T.MeshStandardMaterial({color:'#4f2338',roughness:.8});
+  const furrow=new T.MeshStandardMaterial({color:'#3f2616',roughness:.98});
+  const soil=new T.MeshStandardMaterial({color:'#2e1b10',roughness:.95});
+  const soilWet=new T.MeshStandardMaterial({color:'#1f120a',roughness:.8});
   const stemGeometry=new T.CylinderGeometry(.025,.035,.5,6);
   const leafGeometry=new T.SphereGeometry(1,10,7);
   const bladeGeometry=new T.ConeGeometry(.07,.62,6);
@@ -95,6 +96,11 @@ export function createField(parent,plots,origin,options={}) {
       base.position.y=.02;
       base.receiveShadow=true;
       root.add(base);
+      // A stone border round each soil bed, like a raised garden bed.
+      for(const [bx,bz,bw,bd] of [[0,-half-.04,half*2+.28,.16],[0,half+.04,half*2+.28,.16],[-half-.04,0,.16,half*2],[half+.04,0,.16,half*2]]){
+        const stone=new T.Mesh(new T.BoxGeometry(bw,.17,bd),bedStone);
+        stone.position.set(bx,.09,bz);stone.receiveShadow=true;root.add(stone);
+      }
       for(const z of [-.34,.34]){
         const line=new T.Mesh(ripple,furrow);
         line.position.set(0,top+.004,z);

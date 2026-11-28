@@ -25,7 +25,7 @@ export const seabedPaths=[
   {id:'potion',w:3.4,pts:[[10,2],[20,4],[26,6],[31,7]]},
   {id:'townhall',w:3.6,pts:[[6,9],[10,16],[13,23],[15,29]]},
   // The long path and bridge west to the Homebase.
-  {id:'homebase',w:3.4,pts:[[-26,8],[-34,7],[-44,5.5],[-52,4.4],[-64,2.4]]},
+  {id:'homebase',w:3.4,pts:[[-26,8],[-34,7],[-44,5.5],[-52,4.4],[-62,2.6],[-70,1.6]]},
   // The outskirt homes: long winding boardwalks, one from the Boutique side and one from the Kitchen side.
   {id:'homeL',w:2.6,pts:[[-26,8],[-37,3],[-43,-8],[-40,-18],[-36,-26],[-33,-33]]},
   {id:'homeR',w:2.6,pts:[[21,-14],[30,-17],[38,-20],[40,-27],[37,-31],[33,-33]]}

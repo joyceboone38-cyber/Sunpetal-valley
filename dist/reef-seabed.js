@@ -374,7 +374,7 @@ export function buildSeabed(scene) {
       while(out.length<count&&tries<count*40){
         tries++;
         const x=(rng()*2-1)*maxR,z=(rng()*2-1)*(maxR*1.05)+6;
-        if(walkDistance(x,z)<minDist||Math.hypot(x-pond.x,(z-pond.z)/.8)<pond.r+3||Math.hypot((x-lagoon.x)/(lagoon.rx+3),(z-lagoon.z)/(lagoon.rz+3))<1)continue;
+        if(walkDistance(x,z)<minDist||Math.hypot(x-pond.x,(z-pond.z)/.8)<pond.r+3||Math.hypot(x+75,(z-2.2)*1.15)<24||Math.hypot((x-lagoon.x)/(lagoon.rx+3),(z-lagoon.z)/(lagoon.rz+3))<1)continue;
         out.push([x,z]);
       }
       return out;
