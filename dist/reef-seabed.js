@@ -42,7 +42,7 @@ export function buildSeabed(scene) {
     geo.translate(0,0,6);
     const pos=geo.attributes.position;
     const colors=new Float32Array(pos.count*3);
-    const sand=hex('#f2c9a0'),lilac=hex('#b78ae6'),deep=hex('#8a6cd6'),moss=hex('#4fcfb8'),mint=hex('#8fe8c4');
+    const sand=hex('#f0cf94'),sandPale=hex('#f8e6bd'),verge=hex('#d1a669'),grass=hex('#62c24a'),grassLight=hex('#8fd957'),grassDeep=hex('#3fa66a'),teal=hex('#4cc3a0');
     const c=new T.Color();
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i),z=pos.getZ(i);
@@ -50,14 +50,12 @@ export function buildSeabed(scene) {
       const dune=(noise(x*.7,z*.7)*.34+noise(x*.23+9,z*.23)*.55);
       const hold=smooth(1.2,6,near); // flat under and just beside the boardwalks
       pos.setY(i,(dune*hold-.1)*smooth(2,28,Math.hypot(x,z-6)*.7+near*.3));
-      // Flat colour patches with soft but short edges: pale sand around the decks, lilac and moss further out.
-      const n1=noise(x*.9+3,z*.9-5),n2=noise(x*.55-8,z*.55+4);
-      c.copy(lilac);
-      if(n1>.12)c.copy(sand);
-      if(n1<-.38)c.copy(deep);
-      if(n2>.42)c.copy(moss);
-      if(n2>.62)c.copy(mint);
-      c.lerp(sand,smooth(8,.5,near)*.22); // sandy halo around decks and paths
+      // Seaside Haven look: lush green meadow, warm sand paths with a wobbly edge, a darker tan verge.
+      const n1=noise(x*.9+3,z*.9-5),n2=noise(x*.55-8,z*.55+4),wob=noise(x*1.7,z*1.7)*.45;
+      c.copy(grass);
+      if(n1>.15)c.copy(grassLight);
+      if(n1<-.3)c.copy(grassDeep);
+      if(n2>.66)c.copy(teal);
       colors[i*3]=c.r*.13;colors[i*3+1]=c.g*.13;colors[i*3+2]=c.b*.13; // the game's sun is strong, so the sand is dimmed
     }
     geo.setAttribute('color',new T.BufferAttribute(colors,3));
@@ -65,6 +63,40 @@ export function buildSeabed(scene) {
     const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,fog:false}));
     mesh.receiveShadow=true;mesh.name='Seabed';
     group.add(mesh);
+  }
+
+  // Sand paths and plazas: smooth ribbons and discs laid just above the meadow, with a tan verge, so the edges stay crisp.
+  function buildPaths(){
+    const rng=rngFrom(31);
+    const mk=(color,lift,widen,offset)=>{
+      const pos=[],idx=[];
+      for(const path of seabedSamples){
+        const base=pos.length/3;
+        path.samples.forEach((sm,i)=>{
+          const w=(path.w+widen)/2+noise(sm.x*1.3,sm.z*1.3)*.28;
+          const nx=Math.cos(sm.heading),nz=-Math.sin(sm.heading);
+          pos.push(sm.x+nx*w,lift,sm.z+nz*w, sm.x-nx*w,lift,sm.z-nz*w);
+          if(i>0){const a=base+(i-1)*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+        });
+      }
+      for(const pad of seabedPads){
+        const base=pos.length/3,seg=64;
+        pos.push(pad.x,lift,pad.z);
+        for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2,r=pad.r+widen/2+noise(pad.x+Math.cos(a)*9,pad.z+Math.sin(a)*9)*.3;pos.push(pad.x+Math.cos(a)*r,lift,pad.z+Math.sin(a)*r);}
+        for(let k=0;k<seg;k++)idx.push(base,base+k+2,base+k+1);
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.BufferAttribute(new Float32Array(pos),3));
+      g.setIndex(idx);g.computeVertexNormals();
+      for(let i=0;i<g.attributes.normal.count;i++)g.attributes.normal.setXYZ(i,0,1,0);
+      const mat=new T.MeshStandardMaterial({color:hex(color),roughness:.95,polygonOffset:true,polygonOffsetFactor:offset,polygonOffsetUnits:offset,side:T.DoubleSide});
+      const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh);
+    };
+    mk('#6b5230',.02,1.1,-2);   // tan verge
+    mk('#9c8656',.045,0,-5);     // sand
+    // Paler paving in the middle of the plaza.
+    const paving=new T.Mesh(new T.CircleGeometry(8.4,64),new T.MeshStandardMaterial({color:hex('#b49a60'),roughness:.9,polygonOffset:true,polygonOffsetFactor:-8,polygonOffsetUnits:-8}));
+    paving.rotation.x=-Math.PI/2;paving.position.set(0,.07,0);group.add(paving);
   }
 
   function buildDecks(){
@@ -130,6 +162,45 @@ export function buildSeabed(scene) {
     inlay.rotation.x=Math.PI/2;inlay.position.set(0,deckHeight-.0,0);group.add(inlay);
     const inlay2=new T.Mesh(new T.TorusGeometry(9.6,.09,6,96),new T.MeshStandardMaterial({color:hex('#bda2ee'),roughness:.4}));
     inlay2.rotation.x=Math.PI/2;inlay2.position.set(0,deckHeight-.0,0);group.add(inlay2);
+  }
+
+  // A tide pool with a ring of stones, like the pond in the middle of Seaside Haven.
+  const pond={x:-17,z:-17,r:5};
+  function buildPond(){
+    const water=new T.Mesh(new T.CircleGeometry(pond.r,48),new T.MeshStandardMaterial({color:hex('#2a8fc4'),emissive:hex('#3fc4e8'),emissiveIntensity:.5,roughness:.2}));
+    water.rotation.x=-Math.PI/2;water.position.set(pond.x,.03,pond.z);water.scale.set(1,1,.8);group.add(water);
+    state.pond=water;
+    const rng=rngFrom(5),count=26;
+    const stones=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.85,flatShading:true}),count);
+    const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),p=new T.Vector3(),sc=new T.Vector3(),col=new T.Color();
+    for(let i=0;i<count;i++){
+      const a=i/count*Math.PI*2,k=.45+rng()*.45;
+      e.set(0,rng()*6,0);q.setFromEuler(e);
+      p.set(pond.x+Math.cos(a)*(pond.r+.2),k*.35,pond.z+Math.sin(a)*(pond.r+.2)*.8);sc.set(k*1.3,k*.8,k*1.1);
+      m.compose(p,q,sc);stones.setMatrixAt(i,m);
+      stones.setColorAt(i,col.set(rng()<.5?'#9aa0a8':'#b3a9a0').multiplyScalar(.5+rng()*.1));
+    }
+    group.add(stones);
+  }
+
+  // Round green bushes and little flowers over the meadow.
+  function buildMeadow(place){
+    const rng=rngFrom(23);
+    const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),p=new T.Vector3(),sc=new T.Vector3(),col=new T.Color();
+    const bushPts=place(150,5.5,60);
+    const bush=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({roughness:.9,flatShading:true}),bushPts.length);
+    const greens=['#3fa84a','#56bd4c','#2f9a5a','#6fcd55'].map(hex);
+    bushPts.forEach(([x,z],i)=>{
+      const k=.5+rng()*.9;e.set(0,rng()*6,0);q.setFromEuler(e);
+      p.set(x,k*.55,z);sc.set(k*1.3,k*.85,k*1.2);m.compose(p,q,sc);bush.setMatrixAt(i,m);
+      bush.setColorAt(i,col.copy(greens[Math.floor(rng()*greens.length)]).multiplyScalar(.3));
+    });
+    group.add(bush);
+    const flowerPts=place(520,5,62);
+    const fl=new T.InstancedMesh(new T.SphereGeometry(.13,8,6),new T.MeshStandardMaterial({roughness:.5,emissive:hex('#ffffff'),emissiveIntensity:.08}),flowerPts.length);
+    const tones=['#ff7aa8','#ffd84a','#ffffff','#ff9b55','#c29bff','#7fd6ff'].map(hex);
+    flowerPts.forEach(([x,z],i)=>{p.set(x,.14,z);sc.set(1,1,1);q.identity();m.compose(p,q,sc);fl.setMatrixAt(i,m);fl.setColorAt(i,tones[Math.floor(rng()*tones.length)]);});
+    group.add(fl);
   }
 
   // Posts with warm glass lanterns along both edges of every boardwalk, and round the plaza.
@@ -251,7 +322,7 @@ export function buildSeabed(scene) {
       while(out.length<count&&tries<count*40){
         tries++;
         const x=(rng()*2-1)*maxR,z=(rng()*2-1)*(maxR*1.05)+6;
-        if(walkDistance(x,z)<minDist)continue;
+        if(walkDistance(x,z)<minDist||Math.hypot(x-pond.x,(z-pond.z)/.8)<pond.r+3)continue;
         out.push([x,z]);
       }
       return out;
@@ -260,7 +331,7 @@ export function buildSeabed(scene) {
     // Faceted rocks.
     const rocks=place(150,6,62);
     const rockMesh=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.8,flatShading:true}),rocks.length);
-    const rockTones=['#a592d8','#8f7fc8','#b9a7e4','#7fb4c8','#c9a8d8'].map(hex);
+    const rockTones=['#a9adb4','#9a9ea6','#b8b0a8','#8d9aa6','#a79fb0'].map(hex);
     rocks.forEach(([x,z],i)=>{
       const k=.5+rng()*1.5;e.set((rng()-.5)*.4,rng()*6.28,(rng()-.5)*.4);q.setFromEuler(e);
       p.set(x,k*.3,z);s.set(k*(1+rng()*.8),k*(.55+rng()*.5),k*(1+rng()*.8));m.compose(p,q,s);rockMesh.setMatrixAt(i,m);
@@ -269,7 +340,7 @@ export function buildSeabed(scene) {
     group.add(rockMesh);
     // Branching coral: rounded stems with round tips.
     const coralTones=['#ff8fb4','#ff6fb8','#5fd9cb','#ffaa78','#b790ff'].map(hex);
-    const clusters=place(95,6.5,60);
+    const clusters=place(40,6.5,60);
     const stems=[];
     clusters.forEach(([x,z])=>{
       const tone=coralTones[Math.floor(rng()*coralTones.length)],base=.7+rng()*1.3;
@@ -293,7 +364,7 @@ export function buildSeabed(scene) {
     });
     group.add(stemMesh,tipMesh);
     // Kelp: tall, thin and swaying.
-    const kelpPts=place(110,6,64);
+    const kelpPts=place(55,6,64);
     const kelp=new T.InstancedMesh(new T.CylinderGeometry(.05,.16,1,6,6),new T.MeshStandardMaterial({color:hex('#4aa87a'),roughness:.7}),kelpPts.length);
     kelp.userData.items=kelpPts.map(([x,z])=>({x,z,h:2+rng()*3.2,ph:rng()*6.28}));
     state.kelp=kelp;group.add(kelp);
@@ -305,6 +376,7 @@ export function buildSeabed(scene) {
       cMesh.setColorAt(i,col.copy(rng()<.5?hex('#9fe7ff'):hex('#e0b0ff')));
     });
     group.add(cMesh);
+    buildMeadow(place);
     // Drifting sparkle motes over the whole town.
     const motes=new Float32Array(240*3);
     for(let i=0;i<240;i++){motes[i*3]=(rng()*2-1)*55;motes[i*3+1]=.6+rng()*7;motes[i*3+2]=(rng()*2-1)*58+6;}
@@ -350,7 +422,7 @@ export function buildSeabed(scene) {
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    buildGround();buildDecks();buildLanterns();buildFountain();buildGate();buildScatter();buildProps();
+    buildGround();buildPaths();buildPond();buildLanterns();buildFountain();buildGate();buildScatter();buildProps();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
@@ -361,6 +433,7 @@ export function buildSeabed(scene) {
       if(!state.loaded)return;
       for(const p of state.props)p.update(time);
       for(const d of state.drifters){const a=d.phase+time*d.speed*6.28;d.holder.position.set(d.x+Math.cos(a)*d.r,d.y+Math.sin(time*.4+d.phase)*d.bob,d.z+Math.sin(a)*d.r*.7);}
+      if(state.pond)state.pond.material.emissiveIntensity=.4+Math.sin(time*1.3)*.12;
       if(state.water)state.water.material.emissiveIntensity=.45+Math.sin(time*1.6)*.12;
       if(state.sparkle)state.sparkle.position.y=Math.sin(time*.35)*.25;
       const kelp=state.kelp;
