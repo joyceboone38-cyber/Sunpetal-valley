@@ -99,9 +99,9 @@ function makeWater(R){
   const tex=paintBackdrop();tex.wrapS=T.RepeatWrapping;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;
   const mat=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,fog:false,
-    uniforms:{time:{value:0},map:{value:tex}},
+    uniforms:{time:{value:0},map:{value:tex},sunny:{value:0}},
     vertexShader:`varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}`,
-    fragmentShader:`varying vec3 vDir;uniform float time;uniform sampler2D map;
+    fragmentShader:`varying vec3 vDir;uniform float time;uniform sampler2D map;uniform float sunny;
       void main(){
         vec3 d=normalize(vDir);
         vec2 uv=vec2(atan(d.z,d.x)/6.28318+.5,1.-acos(clamp(d.y,-1.,1.))/3.14159);
@@ -112,6 +112,11 @@ function makeWater(R){
         vec2 q=d.xz/max(d.y,.12)*3.;
         float rip=sin(q.x*2.1+time*.6)+sin(q.y*2.7-time*.5)+sin((q.x+q.y)*1.6+time*.4);
         c+=vec3(.5,.9,1.)*smoothstep(1.4,2.6,rip)*smoothstep(.4,.85,d.y)*.16;
+        // Sunny magic: a bright clear sky with a soft sun, so the sunlit town reads like Seaside Haven.
+        vec3 horizon=vec3(.78,.92,.97),zenith=vec3(.36,.70,.94);
+        vec3 sky=mix(horizon,zenith,smoothstep(.0,.75,d.y));
+        sky+=vec3(1.,.96,.82)*pow(max(0.,dot(d,normalize(vec3(.35,.8,-.3)))),64.)*.9+vec3(1.,.95,.8)*sun*.25;
+        c=mix(c,sky,sunny);
         gl_FragColor=vec4(c,1.);
       }`
   });
@@ -187,6 +192,7 @@ export function createUnderwaterEnvironment(scene,{center=new T.Vector3(),radius
   }
   return {
     root,
+    setSunny(v){water.material.uniforms.sunny.value=v;},
     update(seconds,camera,renderer){
       water.material.uniforms.time.value=seconds;water.position.copy(camera.position);
       for(const p of parts)p.update(seconds,camera,renderer);

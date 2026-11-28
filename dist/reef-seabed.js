@@ -49,7 +49,7 @@ export function buildSeabed(scene) {
       const near=walkDistance(x,z);
       const dune=(noise(x*.7,z*.7)*.34+noise(x*.23+9,z*.23)*.55);
       const hold=smooth(1.2,6,near); // flat under and just beside the boardwalks
-      pos.setY(i,(dune*hold-.1)*smooth(2,28,Math.hypot(x,z-6)*.7+near*.3));
+      pos.setY(i,(dune-.1)*hold*smooth(2,28,Math.hypot(x,z-6)*.7+near*.3)*smooth(13,19,Math.hypot(x+50,z-2.2))-.02);
       // Seaside Haven look: lush green meadow, warm sand paths with a wobbly edge, a darker tan verge.
       const n1=noise(x*.9+3,z*.9-5),n2=noise(x*.55-8,z*.55+4),wob=noise(x*1.7,z*1.7)*.45;
       // One calm meadow: soft light and shade drifting across it, no hard patches.
@@ -444,15 +444,18 @@ export function buildSeabed(scene) {
       placeProp('pastel-clouds.glb',{x,z,height:w*.45,y,yaw:i*2,drift:{r:7,speed:.018,phase:i*2.2,bob:.8}}));
   }
 
+  // The meadow itself is cheap and also lies round the Homebase, so it is built at once; the rest waits until she leaves.
+  const loadGround=()=>{if(state.ground)return;state.ground=true;buildGround();};
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    buildGround();buildPaths();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();
+    loadGround();buildPaths();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
   return {
     ensureLoaded:load,
+    ensureGround:loadGround,
     group,
     tick(time){
       if(!state.loaded)return;

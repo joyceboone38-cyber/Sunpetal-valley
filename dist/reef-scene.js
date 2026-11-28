@@ -67,6 +67,7 @@ export function createReef(canvas, places) {
   const nearWater=new T.Color('#1b4a6b').lerp(new T.Color('#2b8fb8'),glam),deepWater=new T.Color('#252250').lerp(new T.Color('#4b2c86'),glam);
   scene.background=nearWater.clone();
   scene.fog=new T.Fog(nearWater,11,41);
+  const skyFog=new T.Color('#bfe6f7');
   if(renderer.supportsHDR!==false) scene.environment=makeUnderwaterProbe();
   scene.environmentIntensity=.80+.2*glam;
   const materials=makeReefMaterials();
@@ -1128,6 +1129,7 @@ export function createReef(canvas, places) {
   const reefLife=addReefLife(scene,haloTexture);
   const farmArea=buildFarmIsland(scene,places,materials,bed);
   const plaza=buildPlaza(scene);
+  plaza.ensureGround();
   // The world around the town: painted 360 degree backdrop, sunbeams, bubbles and sparkles.
   const seaCenter=new T.Vector3(-20,0,2); // the middle of the seabed town
   const underwater=createUnderwaterEnvironment(scene,{center:seaCenter,radius:34,floorY:-3,lights:false,ownFog:false,quality});
@@ -1135,9 +1137,8 @@ export function createReef(canvas, places) {
   // The old plaza (coral beds, Moonlace path, plots, courtyard bits) overlaps the new seabed town, so it is parked far below once.
   let oldPlazaRetired=false;
   const keepNames=new Set(['Luma','Pearl Reef Sanctuary (farm)','Farm Island crossing','Sunpetal effects']);
+  let retireFrame=0;
   const retireOldPlaza=()=>{
-    if(oldPlazaRetired)return;
-    oldPlazaRetired=true;
     const townBox=new T.Box3(new T.Vector3(-74,-20,-46),new T.Vector3(34,60,64));
     const box=new T.Box3(),size=new T.Vector3();
     for(const child of [...scene.children]){
@@ -1297,6 +1298,12 @@ export function createReef(canvas, places) {
     const townOpen=space==='outdoor'?T.MathUtils.smoothstep(player.x,-50,-40):0;
     scene.fog.near=11+13*townOpen;
     scene.fog.far=42-depth*6+farmFraming*30+30*townOpen;
+    // Sunny magic: in the town and on the Homebase the haze clears to a bright sky, the sea life stays.
+    const sunny=inCottage?0:1;
+    scene.fog.color.lerp(skyFog,sunny*.92);
+    scene.fog.near=T.MathUtils.lerp(scene.fog.near,32,sunny);
+    scene.fog.far=T.MathUtils.lerp(scene.fog.far,170,sunny);
+    underwater.setSunny?.(sunny);
     scene.background.copy(scene.fog.color);
     shafts.visible=quality!=='low';
     environment?.animate(t);
@@ -1400,7 +1407,9 @@ export function createReef(canvas, places) {
         mote.scale.setScalar(step===1||current?1:.52);
       }
     }
-    if(space!=='farm'){retireOldPlaza();plaza.ensureLoaded();startSeaLife();} // the town and its sea life load once she leaves her Homebase
+    retireFrame++;
+    if(retireFrame===20||retireFrame===240||retireFrame===900||(space!=='farm'&&!oldPlazaRetired)){oldPlazaRetired=true;retireOldPlaza();}
+    if(space!=='farm'){plaza.ensureLoaded();startSeaLife();} // the town and its sea life load once she leaves her Homebase
     const overPlaza=player.x>=plazaLeft-1&&player.x<24;
     const inWater=space==='outdoor'&&(overPlaza?!places.onPlazaFloor(player.x,player.z):player.x<plazaLeft-1||player.x<7.4||Boolean(current))||Boolean(current);
     if(current||cooking||Math.hypot(player.vx,player.vz)>.34) fitting=false;
