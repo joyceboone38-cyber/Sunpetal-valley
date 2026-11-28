@@ -165,9 +165,31 @@ export function buildSeabed(scene) {
 
   // A tide pool with a ring of stones, like the pond in the middle of Seaside Haven.
   const pond={x:-17,z:-17,r:5};
+  // Joyce's Origami Water Kit: the tide pool is one of its pieces (water_50, a pond with rocks and grass).
+  async function placeKitPiece(name,{x,z,size,y=.02,yaw=0}){
+    try{
+      const {scene:kit}=await loadReefModel('./environment/props/water-kit.glb');
+      let piece=null;kit.traverse(o=>{if(o.name===name&&!piece)piece=o;});
+      if(!piece)return false;
+      const part=piece.clone(true);part.position.set(0,0,0);part.rotation.set(0,0,0);part.scale.set(1,1,1);part.updateMatrixWorld(true);
+      const box=new T.Box3().setFromObject(part),sz=box.getSize(new T.Vector3());
+      const k=size/Math.max(sz.x,sz.z,1e-6);
+      const holder=new T.Group(),inner=new T.Group();
+      part.position.set(-(box.min.x+box.max.x)/2,-box.min.y,-(box.min.z+box.max.z)/2);
+      inner.add(part);inner.scale.setScalar(k);holder.add(inner);holder.position.set(x,y,z);holder.rotation.y=yaw;
+      part.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.4);o.material.envMapIntensity=.25;if(o.material.emissive)o.material.emissiveIntensity=0;}});
+      state.props.push(animateProps(part,{glow:.4}));
+      group.add(holder);return true;
+    }catch(e){return false;}
+  }
   function buildPond(){
+    placeKitPiece('water_50',{x:pond.x,z:pond.z,size:pond.r*2.6}).then(ok=>{if(ok)fallbackPond.visible=false;});
+    const fallbackPond=new T.Group();group.add(fallbackPond);
+    buildPondFallback(fallbackPond);
+  }
+  function buildPondFallback(parent){
     const water=new T.Mesh(new T.CircleGeometry(pond.r,48),new T.MeshStandardMaterial({color:hex('#2a8fc4'),emissive:hex('#3fc4e8'),emissiveIntensity:.5,roughness:.2}));
-    water.rotation.x=-Math.PI/2;water.position.set(pond.x,.03,pond.z);water.scale.set(1,1,.8);group.add(water);
+    water.rotation.x=-Math.PI/2;water.position.set(pond.x,.03,pond.z);water.scale.set(1,1,.8);parent.add(water);
     state.pond=water;
     const rng=rngFrom(5),count=26;
     const stones=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.85,flatShading:true}),count);
@@ -179,7 +201,7 @@ export function buildSeabed(scene) {
       m.compose(p,q,sc);stones.setMatrixAt(i,m);
       stones.setColorAt(i,col.set(rng()<.5?'#9aa0a8':'#b3a9a0').multiplyScalar(.5+rng()*.1));
     }
-    group.add(stones);
+    parent.add(stones);
   }
 
   // Round green bushes and little flowers over the meadow.
@@ -412,6 +434,10 @@ export function buildSeabed(scene) {
     trees.forEach(([file,x,z,h],i)=>{const [cx,cz]=clear(x,z,6);placeProp(file,{x:cx,z:cz,height:h,yaw:i*1.9});});
     const crystals=[[-5,40],[5,40],[-4.5,30],[4.5,30],[-4.5,20],[4.5,20],[-13,-1],[13,-1],[-8,-14],[8,-12]];
     crystals.forEach(([x,z],i)=>{const [cx,cz]=clear(x,z,4.2);placeProp('crystal-cluster.glb',{x:cx,z:cz,height:2.1,yaw:i*.7});});
+    // Joyce's coral archway marks the town entrance; reef lanterns stand round the plaza between the paths.
+    placeProp('coral-archway.glb',{x:0,z:44,height:6.4,yaw:0});
+    [33,73,130,214,289,345].forEach((deg,i)=>{const a=deg*Math.PI/180;placeProp('reef-lantern.glb',{x:Math.cos(a)*9.4,z:Math.sin(a)*9.4,height:3.6,yaw:-a+Math.PI/2});});
+    placeProp('shipwreck.glb',{x:-40,z:32,height:8,yaw:.7});
     [[-8,6,-6,.8],[10,-3,-9,.65],[-3,-12,8,.9],[6,18,5,.75]].forEach(([x,z,r,sp],i)=>
       placeProp('cloud-jelly.glb',{x,z,height:1.3,y:9+i*1.2,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
     [[0,-6,18,16],[-18,10,21,13],[20,6,19,14]].forEach(([x,z,y,w],i)=>
@@ -421,7 +447,7 @@ export function buildSeabed(scene) {
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    buildGround();buildPaths();buildPond();buildLanterns();buildFountain();buildGate();buildScatter();buildProps();
+    buildGround();buildPaths();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
