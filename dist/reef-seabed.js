@@ -188,8 +188,21 @@ export function buildSeabed(scene) {
       group.add(holder);return true;
     }catch(e){return false;}
   }
+  // Joyce's Pond Tile: a stream-and-stones grass tile with moving water, set flush with the 3D grass tiles.
+  async function placePondTile(){
+    try{
+      const {scene:tile}=await loadReefModel('./environment/props/pond-tile.glb');
+      const box=new T.Box3().setFromObject(tile),size=box.getSize(new T.Vector3()),k=10/size.x;
+      const part=tile.clone(true);
+      part.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.62);}});
+      state.props.push(animateProps(part,{glow:.4}));
+      part.position.set(-(box.min.x+box.max.x)/2,0,-(box.min.z+box.max.z)/2);
+      const holder=new T.Group(),inner=new T.Group();inner.add(part);inner.scale.setScalar(k);holder.add(inner);
+      holder.position.set(pond.x,.1-.3*k,pond.z);group.add(holder);return true;
+    }catch(e){return false;}
+  }
   function buildPond(){
-    placeKitPiece('water_50',{x:pond.x,z:pond.z,size:pond.r*2.6}).then(ok=>{if(ok)fallbackPond.visible=false;});
+    placePondTile().then(ok=>{if(ok)fallbackPond.visible=false;});
     const fallbackPond=new T.Group();group.add(fallbackPond);
     buildPondFallback(fallbackPond);
   }
@@ -216,19 +229,17 @@ export function buildSeabed(scene) {
     const water=new T.Mesh(new T.CircleGeometry(1,48),new T.MeshStandardMaterial({color:hex('#0b3a55'),emissive:hex('#1f7fa8'),emissiveIntensity:.1,roughness:.2,polygonOffset:true,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
     water.rotation.x=-Math.PI/2;water.scale.set(lagoon.rx,lagoon.rz,1);water.position.set(lagoon.x,.06,lagoon.z);group.add(water);
     state.lagoon=water;
-    const wood=new T.MeshStandardMaterial({color:hex('#7a5535'),roughness:.8}),dark=new T.MeshStandardMaterial({color:hex('#4e3320'),roughness:.85});
-    const cx=-44,cz=5.5,len=9,wid=3.4;
-    for(let i=0;i<Math.round(len/.45);i++){
-      const b=new T.Mesh(new T.BoxGeometry(.4,.09,wid),wood);b.position.set(cx-len/2+.25+i*.45,.22,cz);group.add(b);
-    }
-    for(const side of [-1,1]){
-      const rail=new T.Mesh(new T.BoxGeometry(len,.12,.14),dark);rail.position.set(cx,1.07,cz+side*(wid/2-.1));group.add(rail);
-      const low=new T.Mesh(new T.BoxGeometry(len,.08,.1),dark);low.position.set(cx,.67,cz+side*(wid/2-.1));group.add(low);
-      for(let k=0;k<=6;k++){
-        const post=new T.Mesh(new T.CylinderGeometry(.09,.11,1.1,8),dark);post.position.set(cx-len/2+k*len/6,.72,cz+side*(wid/2-.1));group.add(post);
-        if(k%3===0){const orb=new T.Mesh(new T.SphereGeometry(.2,12,10),new T.MeshStandardMaterial({color:hex('#fff4d8'),emissive:hex('#ffd89a'),emissiveIntensity:.9}));orb.position.set(post.position.x,1.42,post.position.z);group.add(orb);}
-      }
-    }
+    placeFootbridge();
+  }
+  async function placeFootbridge(){
+    try{
+      const {scene:fb}=await loadReefModel('./environment/props/footbridge.glb');
+      const part=fb.clone(true),box=new T.Box3().setFromObject(part);
+      part.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.8);}});
+      part.position.set(-(box.min.x+box.max.x)/2,-box.min.y,-(box.min.z+box.max.z)/2);
+      const holder=new T.Group();holder.add(part);
+      holder.scale.set(10/1.9,2.0,4.2/1.18);holder.position.set(-44,.02,5.5);group.add(holder);
+    }catch(e){/* the lagoon is still crossable */}
   }
 
   // Round green bushes and little flowers over the meadow.
@@ -511,11 +522,13 @@ export function buildSeabed(scene) {
       g.computeBoundingBox();
       for(let i=0;i<idx.length;i+=3){
         const y=(pos.getY(idx[i])+pos.getY(idx[i+1])+pos.getY(idx[i+2]))/3;
-        if(y>.2)keep.push(idx[i],idx[i+1],idx[i+2]);
+        if(y<=.2)continue;
+        let inside=true;for(let q=0;q<3;q++){if(Math.max(Math.abs(pos.getX(idx[i+q])),Math.abs(pos.getZ(idx[i+q])))>.86){inside=false;break;}}
+        if(inside)keep.push(idx[i],idx[i+1],idx[i+2]);
       }
       const top=g.clone();top.setIndex(keep);
-      const w=g.boundingBox.max.x-g.boundingBox.min.x,k=tiles.span/w;
-      top.translate(-(g.boundingBox.min.x+g.boundingBox.max.x)/2,-.3,-(g.boundingBox.min.z+g.boundingBox.max.z)/2);
+      const w=1.72,k=tiles.span/w;
+      top.translate(0,-.3,0);
       top.scale(k,k,k);
       const mat=src.material.clone();mat.color?.multiplyScalar(.62);mat.side=T.FrontSide;
       const mesh=new T.InstancedMesh(top,mat,tiles.max);
@@ -536,8 +549,8 @@ export function buildSeabed(scene) {
       if(!clear)continue;
       if(Math.hypot((cx-pond.x),(cz-pond.z))<pond.r+sp)continue;
       if(Math.hypot((cx-lagoon.x)/(lagoon.rx+sp),(cz-lagoon.z)/(lagoon.rz+sp))<1)continue;
-      if(Math.hypot(cx+75,(cz-2.2))<27)continue;
-      tmpM.makeTranslation(cx,.3,cz);t.setMatrixAt(n++,tmpM);
+      if(Math.hypot(cx+77,(cz-1))<14)continue;
+      tmpM.makeTranslation(cx,.12,cz);t.setMatrixAt(n++,tmpM);
     }
     t.count=n;t.instanceMatrix.needsUpdate=true;
   }

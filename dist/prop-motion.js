@@ -15,6 +15,7 @@ import * as T from './vendor/three.module.min.js';
 //          12 swing + glow (a hanging crystal)    like 5, and it glows
 //          13 lit by colour (buildings)           warm yellow window light glows softly and painted
 //                                                 blue water shimmers; y = ripple size in model units
+//          14 water by colour only (pond tiles)   like 13 but no window glow; y = ripple size
 //   z phase, so neighbouring pieces do not move in lockstep.
 //   w for kinds other than 5: the whole model gently bobs this much (0 = still).
 // Usage: const life=animateProps(gltf.scene); then every frame life.update(seconds).
@@ -58,11 +59,11 @@ const fragmentGlow=`
     float x=(vPropLocal.x+vPropLocal.z)/max(vPropAmt,1e-4)*1.3;
     float streak=pow(.5+.5*sin(y+sin(x)*1.6),6.)*(.6+.4*sin(x*1.3));
     totalEmissiveRadiance+=vec3(.75,.97,1.)*streak*.7+diffuseColor.rgb*.18;
-  }else if(vPropKind>12.5&&vPropKind<13.5){
+  }else if(vPropKind>12.5&&vPropKind<14.5){
     vec3 b=pow(max(diffuseColor.rgb,vec3(0.)),vec3(1./2.2));          // judge colours as painted
     float mxc=max(b.r,max(b.g,b.b)),mnc=min(b.r,min(b.g,b.b)),sat=mxc>0.?(mxc-mnc)/mxc:0.;
     float warm=smoothstep(.80,.92,b.r)*smoothstep(.62,.78,b.g)*smoothstep(.15,.3,b.r-b.b);
-    totalEmissiveRadiance+=diffuseColor.rgb*warm*(.55+.12*sin(propTime*1.7+vPropPhase));
+    if(vPropKind<13.5) totalEmissiveRadiance+=diffuseColor.rgb*warm*(.55+.12*sin(propTime*1.7+vPropPhase));
     if(b.b>b.r*1.35&&b.g>b.r*1.1&&sat>.3&&mxc>.35){
       vec2 q=vPropLocal.xz/max(vPropAmt,1e-4);
       float c1=sin(q.x+propTime*1.7)+sin(q.y*1.13-propTime*1.3)+sin((q.x+q.y)*.71+propTime*.9);
