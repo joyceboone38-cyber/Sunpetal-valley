@@ -18,7 +18,11 @@ import {animateProps} from './prop-motion.js';
 const rand=(a,b)=>a+Math.random()*(b-a);
 const FISH=['clownfish','blue_tang','yellow_tang','koi','betta','royal_gramma','mandarin_fish','butterfly_fish','moorish_idol','tetra'];
 
-async function loadBuffer(url){try{const r=await fetch(url);if(!r.ok)return null;return await r.arrayBuffer();}catch(e){return null;}} // a missing file just means that animal is skipped
+async function loadBuffer(url){
+  // A missing file just means that animal is skipped. The shared preview serves models as base64 text, so try that too.
+  try{const r=await fetch(url);if(r.ok)return await r.arrayBuffer();}catch(e){}
+  try{const r=await fetch(url+'.txt');if(!r.ok)return null;const raw=atob(await r.text()),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes.buffer;}catch(e){return null;}
+}
 function parse(loader,buffer){return new Promise((ok,fail)=>loader.parse(buffer.slice(0),'',ok,fail));}
 
 // ---------------- reef fish schools ----------------
