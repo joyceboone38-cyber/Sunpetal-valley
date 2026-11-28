@@ -17,8 +17,8 @@ const wardrobe = { x: -114.60, z: -1.93 };
 const kitchen = { x: -112, z: -2.25 };
 const nook = onPlaza(-16.8,5);
 const cottageDoor = onPlaza(-16.5,-1.72);
-const farmDock = onPlaza(-19.6,4.6);
-const farmWest = -70;
+const farmDock = {x:-79.5,z:4.2}; // where the bridge path meets the Homebase
+const farmWest = -95; // the Homebase sits well away from the plaza, reached by the long bridge path
 // The Pearl Reef Sanctuary: one Meshy island, scaled by `scale`. Model coordinates times the
 // scale give metres from the island centre (x,z). Plots follow its 4 + 4 + 3 brown tiles.
 const farmIsland = {

@@ -17,7 +17,7 @@ export const onPlaza=(x,z)=>{
   return {x:+(plazaFrame.x+(x-firstFrame.x)*k).toFixed(2),z:+(plazaFrame.z+(z-firstFrame.z)*k).toFixed(2)};
 };
 // Left edge of the plaza in the world (the model reaches -0.96).
-export const plazaLeft=-52; // the seabed town now spans x -52 to 24
+export const plazaLeft=-90; // the seabed town and the Homebase bridge span x -90 to 24
 
 function cellAt(ix,iz){
   if(ix<0||iz<0||ix>=cells||iz>=cells)return empty;

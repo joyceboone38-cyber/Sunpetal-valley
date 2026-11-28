@@ -113,7 +113,7 @@ function makeWater(R){
         float rip=sin(q.x*2.1+time*.6)+sin(q.y*2.7-time*.5)+sin((q.x+q.y)*1.6+time*.4);
         c+=vec3(.5,.9,1.)*smoothstep(1.4,2.6,rip)*smoothstep(.4,.85,d.y)*.16;
         // Sunny magic: a bright clear sky with a soft sun, so the sunlit town reads like Seaside Haven.
-        vec3 horizon=vec3(.78,.92,.97),zenith=vec3(.36,.70,.94);
+        vec3 horizon=vec3(.62,.86,.96),zenith=vec3(.28,.62,.93);
         vec3 sky=mix(horizon,zenith,smoothstep(.0,.75,d.y));
         sky+=vec3(1.,.96,.82)*pow(max(0.,dot(d,normalize(vec3(.35,.8,-.3)))),64.)*.9+vec3(1.,.95,.8)*sun*.25;
         c=mix(c,sky,sunny);
@@ -192,7 +192,7 @@ export function createUnderwaterEnvironment(scene,{center=new T.Vector3(),radius
   }
   return {
     root,
-    setSunny(v){water.material.uniforms.sunny.value=v;},
+    setSunny(v){water.material.uniforms.sunny.value=v;parts[0].group.visible=v<.5;},
     update(seconds,camera,renderer){
       water.material.uniforms.time.value=seconds;water.position.copy(camera.position);
       for(const p of parts)p.update(seconds,camera,renderer);

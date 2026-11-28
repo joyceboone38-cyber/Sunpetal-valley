@@ -36,7 +36,7 @@ export function buildSeabed(scene) {
   };
 
   function buildGround(){
-    const size=190,seg=260;
+    const size=250,seg=300;
     const geo=new T.PlaneGeometry(size,size,seg,seg);
     geo.rotateX(-Math.PI/2);
     geo.translate(0,0,6);
@@ -49,7 +49,7 @@ export function buildSeabed(scene) {
       const near=walkDistance(x,z);
       const dune=(noise(x*.7,z*.7)*.34+noise(x*.23+9,z*.23)*.55);
       const hold=smooth(1.2,6,near); // flat under and just beside the boardwalks
-      pos.setY(i,(dune-.1)*hold*smooth(2,28,Math.hypot(x,z-6)*.7+near*.3)*smooth(13,19,Math.hypot(x+50,z-2.2))-.02);
+      pos.setY(i,(dune-.1)*hold*smooth(2,28,Math.hypot(x,z-6)*.7+near*.3)*smooth(13,19,Math.hypot(x+75,z-2.2))*smooth(.9,1.4,Math.hypot((x-lagoon.x)/(lagoon.rx+2),(z-lagoon.z)/(lagoon.rz+2)))-.02);
       // Seaside Haven look: lush green meadow, warm sand paths with a wobbly edge, a darker tan verge.
       const n1=noise(x*.9+3,z*.9-5),n2=noise(x*.55-8,z*.55+4),wob=noise(x*1.7,z*1.7)*.45;
       // One calm meadow: soft light and shade drifting across it, no hard patches.
@@ -59,7 +59,17 @@ export function buildSeabed(scene) {
     }
     geo.setAttribute('color',new T.BufferAttribute(colors,3));
     geo.computeVertexNormals();
-    const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,fog:false}));
+    // Hand-drawn grass: short blades and clover flecks in a tile that repeats every 4 m, tinted by the vertex colours.
+    const cv=document.createElement('canvas');cv.width=cv.height=512;
+    const g=cv.getContext('2d');g.fillStyle='#dcdcdc';g.fillRect(0,0,512,512);
+    const r=rngFrom(77);
+    const blade=(x,y,len,ang,shade,w)=>{g.strokeStyle=`rgb(${shade},${shade},${shade})`;g.lineWidth=w;g.lineCap='round';
+      for(const [ox,oy] of [[0,0],[-512,0],[0,-512],[-512,-512]]){g.beginPath();g.moveTo(x+ox,y+oy);g.quadraticCurveTo(x+ox+Math.sin(ang)*len*.3+3,y+oy-len*.6,x+ox+Math.sin(ang)*len,y+oy-len);g.stroke();}};
+    for(let i=0;i<3200;i++)blade(r()*512,r()*512,7+r()*12,(r()-.5)*.9,Math.floor(170+r()*85),1.3+r()*1.2);
+    for(let i=0;i<500;i++)blade(r()*512,r()*512,6+r()*8,(r()-.5)*.6,Math.floor(120+r()*40),1.6);
+    for(let i=0;i<90;i++){g.fillStyle=`rgb(${150+r()*40|0},${150+r()*40|0},${150+r()*40|0})`;const cx=r()*512,cy=r()*512;for(const [ox,oy] of [[0,0],[-512,0],[0,-512],[-512,-512]]){g.beginPath();g.arc(cx+ox,cy+oy,2+r()*2,0,6.3);g.fill();}}
+    const grassMap=new T.CanvasTexture(cv);grassMap.wrapS=grassMap.wrapT=T.RepeatWrapping;grassMap.repeat.set(size/4,size/4);grassMap.anisotropy=4;grassMap.colorSpace=T.SRGBColorSpace;
+    const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:grassMap,roughness:.95,metalness:0,fog:false}));
     mesh.receiveShadow=true;mesh.name='Seabed';
     group.add(mesh);
   }
@@ -204,6 +214,27 @@ export function buildSeabed(scene) {
     parent.add(stones);
   }
 
+  // The Homebase bridge: a calm lagoon channel crossed by a flat wooden bridge with railings (no steps).
+  const lagoon={x:-44,z:11,rx:3.6,rz:8};
+  function buildBridge(){
+    const water=new T.Mesh(new T.CircleGeometry(1,48),new T.MeshStandardMaterial({color:hex('#0b3a55'),emissive:hex('#1f7fa8'),emissiveIntensity:.1,roughness:.2,polygonOffset:true,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
+    water.rotation.x=-Math.PI/2;water.scale.set(lagoon.rx,lagoon.rz,1);water.position.set(lagoon.x,.06,lagoon.z);group.add(water);
+    state.lagoon=water;
+    const wood=new T.MeshStandardMaterial({color:hex('#7a5535'),roughness:.8}),dark=new T.MeshStandardMaterial({color:hex('#4e3320'),roughness:.85});
+    const cx=-44,cz=5.5,len=9,wid=3.4;
+    for(let i=0;i<Math.round(len/.45);i++){
+      const b=new T.Mesh(new T.BoxGeometry(.4,.09,wid),wood);b.position.set(cx-len/2+.25+i*.45,.22,cz);group.add(b);
+    }
+    for(const side of [-1,1]){
+      const rail=new T.Mesh(new T.BoxGeometry(len,.12,.14),dark);rail.position.set(cx,1.07,cz+side*(wid/2-.1));group.add(rail);
+      const low=new T.Mesh(new T.BoxGeometry(len,.08,.1),dark);low.position.set(cx,.67,cz+side*(wid/2-.1));group.add(low);
+      for(let k=0;k<=6;k++){
+        const post=new T.Mesh(new T.CylinderGeometry(.09,.11,1.1,8),dark);post.position.set(cx-len/2+k*len/6,.72,cz+side*(wid/2-.1));group.add(post);
+        if(k%3===0){const orb=new T.Mesh(new T.SphereGeometry(.2,12,10),new T.MeshStandardMaterial({color:hex('#fff4d8'),emissive:hex('#ffd89a'),emissiveIntensity:.9}));orb.position.set(post.position.x,1.42,post.position.z);group.add(orb);}
+      }
+    }
+  }
+
   // Round green bushes and little flowers over the meadow.
   function buildMeadow(place){
     const rng=rngFrom(23);
@@ -343,7 +374,7 @@ export function buildSeabed(scene) {
       while(out.length<count&&tries<count*40){
         tries++;
         const x=(rng()*2-1)*maxR,z=(rng()*2-1)*(maxR*1.05)+6;
-        if(walkDistance(x,z)<minDist||Math.hypot(x-pond.x,(z-pond.z)/.8)<pond.r+3)continue;
+        if(walkDistance(x,z)<minDist||Math.hypot(x-pond.x,(z-pond.z)/.8)<pond.r+3||Math.hypot((x-lagoon.x)/(lagoon.rx+3),(z-lagoon.z)/(lagoon.rz+3))<1)continue;
         out.push([x,z]);
       }
       return out;
@@ -396,7 +427,7 @@ export function buildSeabed(scene) {
       const h=.6+rng()*1.5;e.set((rng()-.5)*.5,rng()*6,(rng()-.5)*.5);q.setFromEuler(e);p.set(x,h/2,z);s.set(1,h,1);m.compose(p,q,s);cMesh.setMatrixAt(i,m);
       cMesh.setColorAt(i,col.copy(rng()<.5?hex('#9fe7ff'):hex('#e0b0ff')));
     });
-    group.add(cMesh);
+    // (the loose cone crystals read as random spikes in the meadow, so they are not added; the crystal-cluster props remain)
     buildMeadow(place);
     // Drifting sparkle motes over the whole town.
     const motes=new Float32Array(240*3);
@@ -440,8 +471,8 @@ export function buildSeabed(scene) {
     placeProp('shipwreck.glb',{x:-40,z:32,height:8,yaw:.7});
     [[-8,6,-6,.8],[10,-3,-9,.65],[-3,-12,8,.9],[6,18,5,.75]].forEach(([x,z,r,sp],i)=>
       placeProp('cloud-jelly.glb',{x,z,height:1.3,y:9+i*1.2,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
-    [[0,-6,18,16],[-18,10,21,13],[20,6,19,14]].forEach(([x,z,y,w],i)=>
-      placeProp('pastel-clouds.glb',{x,z,height:w*.45,y,yaw:i*2,drift:{r:7,speed:.018,phase:i*2.2,bob:.8}}));
+    const cloudSpots=[[0,-6,18,16],[-18,10,21,13],[20,6,19,14],[-45,-20,24,18],[40,-25,22,16],[-60,20,20,15],[10,40,25,17],[-30,45,23,14],[55,15,26,18],[-10,-45,27,16],[30,60,22,13],[-70,-5,25,17],[70,-30,24,15],[-5,25,30,12]];
+    cloudSpots.forEach(([x,z,y,w],i)=>placeProp('pastel-clouds.glb',{x,z,height:w*.45,y,yaw:i*2,drift:{r:6+i%4*2,speed:.012+(i%3)*.004,phase:i*2.2,bob:.8}}));
   }
 
   // The meadow itself is cheap and also lies round the Homebase, so it is built at once; the rest waits until she leaves.
@@ -449,7 +480,7 @@ export function buildSeabed(scene) {
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    loadGround();buildPaths();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();
+    loadGround();buildPaths();buildBridge();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
@@ -461,6 +492,7 @@ export function buildSeabed(scene) {
       if(!state.loaded)return;
       for(const p of state.props)p.update(time);
       for(const d of state.drifters){const a=d.phase+time*d.speed*6.28;d.holder.position.set(d.x+Math.cos(a)*d.r,d.y+Math.sin(time*.4+d.phase)*d.bob,d.z+Math.sin(a)*d.r*.7);}
+      if(state.lagoon)state.lagoon.material.emissiveIntensity=.09+Math.sin(time*1.1)*.03;
       if(state.pond)state.pond.material.emissiveIntensity=.4+Math.sin(time*1.3)*.12;
       if(state.water)state.water.material.emissiveIntensity=.45+Math.sin(time*1.6)*.12;
       if(state.sparkle)state.sparkle.position.y=Math.sin(time*.35)*.25;
