@@ -74,19 +74,21 @@ export function buildSeabed(scene) {
     const heightMap=new T.TextureLoader().load('./environment/path-height.jpg');heightMap.wrapS=heightMap.wrapT=T.RepeatWrapping;
     // cols: how many strips across a path. The cobbled layer is cut finely so the stones can really stand up (displacement).
     const mk=(color,lift,widen,offset,tex)=>{
-      const pos=[],idx=[],uv=[],cols=tex?16:1,rings=tex?16:1;
+      const pos=[],idx=[],uv=[],cols=tex?18:1,rings=tex?40:1,fine=tex?4:1;
       for(const path of seabedSamples){
         const base=pos.length/3,rowLen=cols+1;
-        path.samples.forEach((sm,i)=>{
+        const dense=[];
+        path.samples.forEach((sm,i,arr)=>{dense.push({sm,i});if(i<arr.length-1&&fine>1)for(let f=1;f<fine;f++){const t=f/fine,n2=arr[i+1];dense.push({sm:{x:sm.x+(n2.x-sm.x)*t,z:sm.z+(n2.z-sm.z)*t,heading:sm.heading+(n2.heading-sm.heading)*t},i:i+t});}});
+        dense.forEach(({sm,i},di)=>{
           const w=(path.w+widen)/2+noise(sm.x*1.3,sm.z*1.3)*.28;
           const nx=Math.cos(sm.heading),nz=-Math.sin(sm.heading);
-          const run=(sm.d!==undefined?sm.d:i*.5)/(path.w*3.125);
+          const run=(i*.5)/(path.w*3.125);
           for(let c=0;c<=cols;c++){const f=1-2*c/cols;pos.push(sm.x+nx*w*f,lift,sm.z+nz*w*f);uv.push(c/cols,run);}
-          if(i>0)for(let c=0;c<cols;c++){const a=base+(i-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
+          if(di>0)for(let c=0;c<cols;c++){const a=base+(di-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
         });
       }
       for(const pad of seabedPads){
-        const base=pad.__b=pos.length/3,seg=64;
+        const base=pos.length/3,seg=tex?180:64;
         pos.push(pad.x,lift,pad.z);uv.push(.5,.5);
         for(let ring=1;ring<=rings;ring++)for(let k=0;k<=seg;k++){
           const a=k/seg*Math.PI*2,r=(pad.r+widen/2+noise(pad.x+Math.cos(a)*9,pad.z+Math.sin(a)*9)*.3)*ring/rings;
@@ -103,7 +105,7 @@ export function buildSeabed(scene) {
       g.setIndex(idx);g.computeVertexNormals();
       for(let i=0;i<g.attributes.normal.count;i++)g.attributes.normal.setXYZ(i,0,1,0);
       const mat=new T.MeshStandardMaterial({color:tex?new T.Color(.62,.6,.58):hex(color),map:tex||null,roughness:.95,polygonOffset:true,polygonOffsetFactor:offset,polygonOffsetUnits:offset,side:T.DoubleSide});
-      if(tex){mat.displacementMap=heightMap;mat.displacementScale=.3;mat.displacementBias=-.04;mat.bumpMap=heightMap;mat.bumpScale=3;}
+      if(tex){mat.displacementMap=heightMap;mat.displacementScale=.17;mat.displacementBias=-.02;mat.bumpMap=heightMap;mat.bumpScale=3;}
       const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh);
     };
     mk('#6b5230',.02,1.1,-2);   // tan verge
