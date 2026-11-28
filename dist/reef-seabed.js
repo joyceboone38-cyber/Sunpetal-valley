@@ -55,20 +55,13 @@ export function buildSeabed(scene) {
       // One calm meadow: soft light and shade drifting across it, no hard patches.
       c.copy(grass).lerp(grassLight,smooth(-.2,.6,n1)*.75).lerp(grassDeep,smooth(.1,.9,-n1)*.55);
       c.lerp(teal,smooth(.5,1,n2)*.18);
-      colors[i*3]=c.r*.2;colors[i*3+1]=c.g*.2;colors[i*3+2]=c.b*.2; // the game's sun is strong, so the sand is dimmed
+      {const v=.5+(c.g-.45)*.35;colors[i*3]=v*.92;colors[i*3+1]=v;colors[i*3+2]=v*.88;} // the game's sun is strong, so the sand is dimmed
     }
     geo.setAttribute('color',new T.BufferAttribute(colors,3));
     geo.computeVertexNormals();
-    // Hand-drawn grass: short blades and clover flecks in a tile that repeats every 4 m, tinted by the vertex colours.
-    const cv=document.createElement('canvas');cv.width=cv.height=512;
-    const g=cv.getContext('2d');g.fillStyle='#dcdcdc';g.fillRect(0,0,512,512);
-    const r=rngFrom(77);
-    const blade=(x,y,len,ang,shade,w)=>{g.strokeStyle=`rgb(${shade},${shade},${shade})`;g.lineWidth=w;g.lineCap='round';
-      for(const [ox,oy] of [[0,0],[-512,0],[0,-512],[-512,-512]]){g.beginPath();g.moveTo(x+ox,y+oy);g.quadraticCurveTo(x+ox+Math.sin(ang)*len*.3+3,y+oy-len*.6,x+ox+Math.sin(ang)*len,y+oy-len);g.stroke();}};
-    for(let i=0;i<3200;i++)blade(r()*512,r()*512,7+r()*12,(r()-.5)*.9,Math.floor(170+r()*85),1.3+r()*1.2);
-    for(let i=0;i<500;i++)blade(r()*512,r()*512,6+r()*8,(r()-.5)*.6,Math.floor(120+r()*40),1.6);
-    for(let i=0;i<90;i++){g.fillStyle=`rgb(${150+r()*40|0},${150+r()*40|0},${150+r()*40|0})`;const cx=r()*512,cy=r()*512;for(const [ox,oy] of [[0,0],[-512,0],[0,-512],[-512,-512]]){g.beginPath();g.arc(cx+ox,cy+oy,2+r()*2,0,6.3);g.fill();}}
-    const grassMap=new T.CanvasTexture(cv);grassMap.wrapS=grassMap.wrapT=T.RepeatWrapping;grassMap.repeat.set(size/4,size/4);grassMap.anisotropy=4;grassMap.colorSpace=T.SRGBColorSpace;
+    // Grass baked from Joyce's Terrain Tile (top view, mirrored so it repeats without seams), tinted gently by the vertex colours.
+    const grassMap=new T.TextureLoader().load('./environment/ground-grass.jpg');
+    grassMap.wrapS=grassMap.wrapT=T.RepeatWrapping;grassMap.repeat.set(size/9,size/9);grassMap.anisotropy=8;grassMap.colorSpace=T.SRGBColorSpace;
     const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,map:grassMap,roughness:.95,metalness:0}));
     mesh.receiveShadow=true;mesh.name='Seabed';
     group.add(mesh);
