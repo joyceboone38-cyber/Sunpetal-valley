@@ -224,9 +224,9 @@ export function buildSeabed(scene) {
   }
 
   // The Homebase bridge: a calm lagoon channel crossed by a flat wooden bridge with railings (no steps).
-  const lagoon={x:-44,z:11,rx:3.6,rz:8};
+  const lagoon={x:-44,z:5.5,rx:3.8,rz:7};
   function buildBridge(){
-    const water=new T.Mesh(new T.CircleGeometry(1,48),new T.MeshStandardMaterial({color:hex('#0b3a55'),emissive:hex('#1f7fa8'),emissiveIntensity:.1,roughness:.2,polygonOffset:true,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
+    const water=new T.Mesh(new T.CircleGeometry(1,48),new T.MeshStandardMaterial({color:hex('#1c6f9a'),emissive:hex('#2c9bd0'),emissiveIntensity:.18,roughness:.2,polygonOffset:true,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
     water.rotation.x=-Math.PI/2;water.scale.set(lagoon.rx,lagoon.rz,1);water.position.set(lagoon.x,.06,lagoon.z);group.add(water);
     state.lagoon=water;
     placeFootbridge();
