@@ -1129,14 +1129,14 @@ export function createReef(canvas, places) {
   const farmArea=buildFarmIsland(scene,places,materials,bed);
   const plaza=buildPlaza(scene);
   // The world around the town: painted 360 degree backdrop, sunbeams, bubbles and sparkles.
-  const seaCenter=new T.Vector3(-34,0,4);
-  const underwater=createUnderwaterEnvironment(scene,{center:seaCenter,radius:34,floorY:-4,lights:false,ownFog:false,quality});
+  const seaCenter=new T.Vector3(-20,0,2); // the middle of the seabed town
+  const underwater=createUnderwaterEnvironment(scene,{center:seaCenter,radius:34,floorY:-3,lights:false,ownFog:false,quality});
   // Sea creatures (needs assets/sea-life/*.glb; the game runs fine without them).
   let seaLife=null,seaRequested=false;
   const startSeaLife=()=>{
     if(seaRequested)return;
     seaRequested=true;
-    loadSeaLife(scene,{center:seaCenter,radius:20,floorY:-3,basePath:'./assets/sea-life/',quality}).then(life=>{seaLife=life;}).catch(()=>{});
+    loadSeaLife(scene,{center:seaCenter,radius:24,floorY:-2,basePath:'./assets/sea-life/',quality}).then(life=>{seaLife=life;}).catch(()=>{});
   };
   const farmBedBoxes=places.fieldPlots.map(({x,z})=>new T.Box3(
     new T.Vector3(x-.9,-.1,z-.9),new T.Vector3(x+.9,.9,z+.9)

@@ -1,5 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import { seabedFrame, seabedPads, seabedSamples, deckHeight } from './reef-seabed-layout.js';
+import { loadReefModel } from './reef-model-loader.js';
+import { animateProps } from './prop-motion.js';
 
 // The Sunpetal seabed town. No floating islands: the town sits on the sea floor, joined by warm
 // wooden boardwalks and round wooden decks (one per building), with a shell fountain at the
@@ -19,7 +21,7 @@ export function buildSeabed(scene) {
   group.position.set(seabedFrame.x,0,seabedFrame.z);
   group.visible=true;
   scene.add(group);
-  const state={loaded:false,time:0,water:null,kelp:null,glow:null,sparkle:null};
+  const state={loaded:false,time:0,water:null,kelp:null,glow:null,sparkle:null,props:[],drifters:[]};
   const woodTones=['#e0aa70','#cf9660','#ecbc82','#c48c5c','#d9a26a'].map(hex);
   const woodDark=hex('#6a4426');
 
@@ -310,10 +312,44 @@ export function buildSeabed(scene) {
     sparkle.frustumCulled=false;group.add(sparkle);state.sparkle=sparkle;
   }
 
+
+  // Joyce's animated props: blossom trees, crystal clusters, cloud jellyfish and drifting pastel clouds.
+  // prop-motion.js moves them from the model's own _MOTION data. Each is scaled to a height in metres.
+  async function placeProp(file,{x,z,height,y=0,yaw=0,drift}){
+    try{
+      const {scene:model}=await loadReefModel('./environment/props/'+file);
+      const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3());
+      const k=height/Math.max(size.y,1e-6);
+      const holder=new T.Group();
+      model.scale.setScalar(k);
+      model.position.set(-(box.min.x+box.max.x)/2*k,-box.min.y*k,-(box.min.z+box.max.z)/2*k);
+      holder.add(model);holder.position.set(x,y,z);holder.rotation.y=yaw;
+      state.props.push(animateProps(model));
+      if(drift)state.drifters.push({holder,...drift,x,z,y});
+      group.add(holder);
+    }catch(e){/* a missing prop is skipped */}
+  }
+  // Moves a spot outwards until it is clear of boardwalks, so a tree never grows through the planks.
+  const clear=(x,z,gap)=>{
+    for(let i=0;i<30&&walkDistance(x,z)<gap;i++){const d=Math.hypot(x,z)||1;x+=x/d*.8;z+=z/d*.8;}
+    return [x,z];
+  };
+  function buildProps(){
+    const trees=[['pink-blossom-tree.glb',-14,-8,7.5],['blossom-tree.glb',13,-4,7],['pink-blossom-tree.glb',9,14,6.5],['blossom-tree.glb',-13,20,7],
+      ['pink-blossom-tree.glb',-4,36,6.5],['blossom-tree.glb',6,38,6],['pink-blossom-tree.glb',-36,-8,8],['blossom-tree.glb',37,-9,8],['pink-blossom-tree.glb',-12,-30,7]];
+    trees.forEach(([file,x,z,h],i)=>{const [cx,cz]=clear(x,z,3.6);placeProp(file,{x:cx,z:cz,height:h,yaw:i*1.9});});
+    const crystals=[[-5,40],[5,40],[-4.5,30],[4.5,30],[-4.5,20],[4.5,20],[-13,-1],[13,-1],[-8,-14],[8,-12]];
+    crystals.forEach(([x,z],i)=>{const [cx,cz]=clear(x,z,2.9);placeProp('crystal-cluster.glb',{x:cx,z:cz,height:2.1,yaw:i*.7});});
+    [[-8,6,-6,.8],[10,-3,-9,.65],[-3,-12,8,.9],[6,18,5,.75]].forEach(([x,z,r,sp],i)=>
+      placeProp('cloud-jelly.glb',{x,z,height:1.7,y:5.2+i*1.1,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
+    [[0,-6,18,16],[-18,10,21,13],[20,6,19,14]].forEach(([x,z,y,w],i)=>
+      placeProp('pastel-clouds.glb',{x,z,height:w*.45,y,yaw:i*2,drift:{r:7,speed:.018,phase:i*2.2,bob:.8}}));
+  }
+
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    buildGround();buildDecks();buildLanterns();buildFountain();buildGate();buildScatter();
+    buildGround();buildDecks();buildLanterns();buildFountain();buildGate();buildScatter();buildProps();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
@@ -322,6 +358,8 @@ export function buildSeabed(scene) {
     group,
     tick(time){
       if(!state.loaded)return;
+      for(const p of state.props)p.update(time);
+      for(const d of state.drifters){const a=d.phase+time*d.speed*6.28;d.holder.position.set(d.x+Math.cos(a)*d.r,d.y+Math.sin(time*.4+d.phase)*d.bob,d.z+Math.sin(a)*d.r*.7);}
       if(state.water)state.water.material.emissiveIntensity=.45+Math.sin(time*1.6)*.12;
       if(state.sparkle)state.sparkle.position.y=Math.sin(time*.35)*.25;
       const kelp=state.kelp;

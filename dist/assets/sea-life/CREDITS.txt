@@ -1,0 +1,15 @@
+Sea life models for Sunpetal Valley
+
+reef-fish.glb  - clownfish, blue tang, yellow tang, koi, betta, royal gramma, mandarin fish,
+                 butterfly fish, moorish idol, tetra. From the Animated Fish Bundle by Quaternius
+                 (https://quaternius.com, https://poly.pizza/bundle/Animated-Fish-Bundle-44zhHN1UbT).
+                 Repacked: rest pose, material colours stored as vertex colours, one mesh per species.
+shark.glb      - Shark from the same Quaternius Animated Fish Bundle, unchanged.
+manta-ray.glb  - Manta Ray from the Quaternius Animated Fish Pack, as converted and smoothed in
+                 github.com/lakshyachopkaruxui-sys (public/models/marine).
+humpback-whale.glb, sperm-whale.glb - Joyce's own Meshy models (swim motion baked in for prop-motion.js).
+
+License for the Quaternius models above: Creative Commons Zero (CC0 1.0 Universal, public domain).
+Free for personal and commercial use; credit to Quaternius is appreciated but not required.
+
+The jellyfish are drawn in code by sea-life.js (no model file).

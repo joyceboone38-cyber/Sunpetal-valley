@@ -1,11 +1,13 @@
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/three-addons/loaders/GLTFLoader.js';
+import {animateProps} from './prop-motion.js';
 
 // Living sea creatures around Joyce's underwater town:
 //   colourful reef fish schools (10 species, real Quaternius models, instanced so a whole
 //   school is one draw call), sharks and manta rays with their real swim animations,
-//   a whale passing far out in the haze, and glowing 3D jellyfish.
-// Models: Quaternius Animated Fish Bundle and Fish Pack (CC0 1.0, public domain).
+//   Joyce's own humpback and sperm whales gliding out in the haze, and glowing 3D jellyfish.
+// Models: Quaternius Animated Fish Bundle and Fish Pack (CC0 1.0, public domain);
+// the whales are Joyce's own Meshy models, animated by prop-motion.js.
 //
 // Usage (after the town is loaded):
 //   const sea=await loadSeaLife(scene,{center,radius,floorY,basePath:'assets/sea-life/'});
@@ -16,7 +18,7 @@ import {GLTFLoader} from './vendor/three-addons/loaders/GLTFLoader.js';
 const rand=(a,b)=>a+Math.random()*(b-a);
 const FISH=['clownfish','blue_tang','yellow_tang','koi','betta','royal_gramma','mandarin_fish','butterfly_fish','moorish_idol','tetra'];
 
-async function loadBuffer(url){const r=await fetch(url);if(!r.ok)throw new Error('sea-life: cannot load '+url);return r.arrayBuffer();}
+async function loadBuffer(url){try{const r=await fetch(url);if(!r.ok)return null;return await r.arrayBuffer();}catch(e){return null;}} // a missing file just means that animal is skipped
 function parse(loader,buffer){return new Promise((ok,fail)=>loader.parse(buffer.slice(0),'',ok,fail));}
 
 // ---------------- reef fish schools ----------------
@@ -87,6 +89,14 @@ async function makeSwimmer(loader,buffer,{length,clip,path,speedScale=1,bank=0})
   const anim=g.animations.find(a=>clip.test(a.name))||g.animations[0];
   if(anim){const act=mixer.clipAction(anim);act.timeScale=speedScale;act.time=Math.random()*anim.duration;act.play();}
   return {root,mixer,path,bank};
+}
+async function makePropSwimmer(loader,buffer,{length,path,bank=.12}){
+  const g=await parse(loader,buffer);const root=new T.Group();const model=g.scene;
+  model.traverse(o=>{if(o.isMesh)o.frustumCulled=false;});
+  const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3());
+  const s=length/Math.max(size.z,1e-6);model.scale.setScalar(s);model.position.copy(c).multiplyScalar(-s);root.add(model);
+  const life=animateProps(model);
+  return {root,mixer:{update(){}},life,path,bank};
 }
 function pathPoint(p,a,out){return out.set(p.cx+Math.cos(a)*p.r,p.y+Math.sin(a*p.fy+p.py)*p.ay,p.cz+Math.sin(a)*p.rz);}
 
@@ -183,27 +193,32 @@ export async function loadSeaLife(scene,{center=new T.Vector3(),radius=10,floorY
   const loader=new GLTFLoader();
   const uniforms={seaTime:{value:0}};
   const root=new T.Group();root.name='Sea life';scene.add(root);
-  const [fishBuf,sharkBuf,mantaBuf,whaleBuf]=await Promise.all(['reef-fish.glb','shark.glb','manta-ray.glb','whale.glb'].map(f=>loadBuffer(basePath+f)));
-  const fish=makeSchools(await parse(loader,fishBuf),R,center,fy,uniforms,low?5:9);root.add(fish.group);
+  const [fishBuf,sharkBuf,mantaBuf,humpBuf,spermBuf]=await Promise.all(['reef-fish.glb','shark.glb','manta-ray.glb','humpback-whale.glb','sperm-whale.glb'].map(f=>loadBuffer(basePath+f)));
+  const fish=fishBuf?makeSchools(await parse(loader,fishBuf),R,center,fy,uniforms,low?5:9):null;if(fish)root.add(fish.group);
   const jellies=makeJellies(R,center,fy,low?6:11,uniforms);root.add(jellies.group);
   const swimmers=[];
   const P=(r,rz,y,ay,speed,start)=>({cx:center.x,cz:center.z,r,rz,y,ay,fy:1.5,py:rand(0,6),speed,start});
-  swimmers.push(await makeSwimmer(loader,sharkBuf,{length:R*.28,clip:/swimming_normal/i,path:P(R*1.75,R*1.5,fy+R*.55,R*.08,.11,3.2),bank:.35}));
-  swimmers.push(await makeSwimmer(loader,sharkBuf,{length:R*.22,clip:/swimming_normal/i,path:P(R*2.3,R*2.0,fy+R*.2,R*.1,-.08,2.6),bank:.35,speedScale:.9}));
-  swimmers.push(await makeSwimmer(loader,mantaBuf,{length:R*.22,clip:/swim/i,path:P(R*1.3,R*1.6,fy+R*.95,R*.12,.07,3.7),bank:.5,speedScale:.8}));
-  if(!low)swimmers.push(await makeSwimmer(loader,mantaBuf,{length:R*.17,clip:/swim/i,path:P(R*2.0,R*1.2,fy+R*.4,R*.1,-.07,2.9),bank:.5,speedScale:.85}));
-  swimmers.push(await makeSwimmer(loader,whaleBuf,{length:R*1.1,clip:/swim/i,path:P(R*4.2,R*3.6,fy+R*1.4,R*.15,.022,3.6),bank:.15,speedScale:.6}));
+  if(sharkBuf){
+    swimmers.push(await makeSwimmer(loader,sharkBuf,{length:R*.28,clip:/swimming_normal/i,path:P(R*1.75,R*1.5,fy+R*.55,R*.08,.11,3.2),bank:.35}));
+    swimmers.push(await makeSwimmer(loader,sharkBuf,{length:R*.22,clip:/swimming_normal/i,path:P(R*2.3,R*2.0,fy+R*.2,R*.1,-.08,2.6),bank:.35,speedScale:.9}));
+  }
+  if(mantaBuf){
+    swimmers.push(await makeSwimmer(loader,mantaBuf,{length:R*.22,clip:/swim/i,path:P(R*1.3,R*1.6,fy+R*.95,R*.12,.07,3.7),bank:.5,speedScale:.8}));
+    if(!low)swimmers.push(await makeSwimmer(loader,mantaBuf,{length:R*.17,clip:/swim/i,path:P(R*2.0,R*1.2,fy+R*.4,R*.1,-.07,2.9),bank:.5,speedScale:.85}));
+  }
+  if(humpBuf)swimmers.push(await makePropSwimmer(loader,humpBuf,{length:R*.9,path:P(R*2.5,R*2.2,fy+R*.9,R*.15,.03,3.6),bank:.15}));
+  if(spermBuf&&!low)swimmers.push(await makePropSwimmer(loader,spermBuf,{length:R*.6,path:P(R*2.1,R*2.5,fy+R*.4,R*.12,-.035,1.4),bank:.12}));
   swimmers.forEach(s=>root.add(s.root));
   const p=new T.Vector3(),q=new T.Vector3();
   return {
     root,
     update(seconds,delta=1/60){
-      uniforms.seaTime.value=seconds;fish.update(seconds);jellies.update(seconds);
+      uniforms.seaTime.value=seconds;fish?.update(seconds);jellies.update(seconds);
       for(const s of swimmers){
         const a=s.path.start+seconds*s.path.speed,dir=Math.sign(s.path.speed);
         pathPoint(s.path,a,p);pathPoint(s.path,a+.03*dir,q);
         s.root.position.copy(p);s.root.lookAt(q);s.root.rotateZ(-dir*s.bank);
-        s.mixer.update(delta);
+        s.mixer.update(delta);if(s.life)s.life.update(seconds);
       }
     },
     dispose(){scene.remove(root);}

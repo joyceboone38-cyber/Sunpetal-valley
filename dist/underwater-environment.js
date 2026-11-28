@@ -122,7 +122,7 @@ function makeWater(R){
 // ---------- sunbeams: parallel shafts slanting down through the water ----------
 function makeRays(R,center,floorY,count){
   const tex=canvasTexture(64,256,(g,w,h)=>{
-    const v=g.createLinearGradient(0,0,0,h);v.addColorStop(0,'rgba(255,255,255,1)');v.addColorStop(.35,'rgba(255,255,255,.75)');v.addColorStop(1,'rgba(255,255,255,0)');
+    const v=g.createLinearGradient(0,0,0,h);v.addColorStop(0,'rgba(255,255,255,0)');v.addColorStop(.12,'rgba(255,255,255,1)');v.addColorStop(.4,'rgba(255,255,255,.75)');v.addColorStop(1,'rgba(255,255,255,0)');
     g.fillStyle=v;g.fillRect(0,0,w,h);
     g.globalCompositeOperation='destination-in';
     const s=g.createLinearGradient(0,0,w,0);s.addColorStop(0,'rgba(0,0,0,0)');s.addColorStop(.3,'rgba(0,0,0,.8)');s.addColorStop(.5,'rgba(0,0,0,1)');s.addColorStop(.7,'rgba(0,0,0,.8)');s.addColorStop(1,'rgba(0,0,0,0)');
