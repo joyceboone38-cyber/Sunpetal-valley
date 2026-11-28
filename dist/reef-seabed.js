@@ -42,7 +42,7 @@ export function buildSeabed(scene) {
     geo.translate(0,0,6);
     const pos=geo.attributes.position;
     const colors=new Float32Array(pos.count*3);
-    const sand=hex('#e9d6cf'),lilac=hex('#c8b0e0'),deep=hex('#9f8fd0'),moss=hex('#78cfc3'),mint=hex('#a6e6d2');
+    const sand=hex('#f2c9a0'),lilac=hex('#b78ae6'),deep=hex('#8a6cd6'),moss=hex('#4fcfb8'),mint=hex('#8fe8c4');
     const c=new T.Color();
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i),z=pos.getZ(i);
@@ -57,8 +57,8 @@ export function buildSeabed(scene) {
       if(n1<-.38)c.copy(deep);
       if(n2>.42)c.copy(moss);
       if(n2>.62)c.copy(mint);
-      c.lerp(sand,smooth(8,.5,near)*.55); // sandy halo around decks and paths
-      colors[i*3]=c.r*.1;colors[i*3+1]=c.g*.1;colors[i*3+2]=c.b*.1; // the game's sun is strong, so the sand is dimmed
+      c.lerp(sand,smooth(8,.5,near)*.22); // sandy halo around decks and paths
+      colors[i*3]=c.r*.13;colors[i*3+1]=c.g*.13;colors[i*3+2]=c.b*.13; // the game's sun is strong, so the sand is dimmed
     }
     geo.setAttribute('color',new T.BufferAttribute(colors,3));
     geo.computeVertexNormals();
@@ -341,7 +341,7 @@ export function buildSeabed(scene) {
     const crystals=[[-5,40],[5,40],[-4.5,30],[4.5,30],[-4.5,20],[4.5,20],[-13,-1],[13,-1],[-8,-14],[8,-12]];
     crystals.forEach(([x,z],i)=>{const [cx,cz]=clear(x,z,2.9);placeProp('crystal-cluster.glb',{x:cx,z:cz,height:2.1,yaw:i*.7});});
     [[-8,6,-6,.8],[10,-3,-9,.65],[-3,-12,8,.9],[6,18,5,.75]].forEach(([x,z,r,sp],i)=>
-      placeProp('cloud-jelly.glb',{x,z,height:1.7,y:5.2+i*1.1,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
+      placeProp('cloud-jelly.glb',{x,z,height:1.3,y:9+i*1.2,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
     [[0,-6,18,16],[-18,10,21,13],[20,6,19,14]].forEach(([x,z,y,w],i)=>
       placeProp('pastel-clouds.glb',{x,z,height:w*.45,y,yaw:i*2,drift:{r:7,speed:.018,phase:i*2.2,bob:.8}}));
   }
