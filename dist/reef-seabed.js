@@ -471,12 +471,34 @@ export function buildSeabed(scene) {
     placeProp('shipwreck.glb',{x:-40,z:32,height:8,yaw:.7});
     [[-8,6,-6,.8],[10,-3,-9,.65],[-3,-12,8,.9],[6,18,5,.75]].forEach(([x,z,r,sp],i)=>
       placeProp('cloud-jelly.glb',{x,z,height:1.3,y:9+i*1.2,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
-    const cloudSpots=[[0,-6,18,16],[-18,10,21,13],[20,6,19,14],[-45,-20,24,18],[40,-25,22,16],[-60,20,20,15],[10,40,25,17],[-30,45,23,14],[55,15,26,18],[-10,-45,27,16],[30,60,22,13],[-70,-5,25,17],[70,-30,24,15],[-5,25,30,12]];
-    cloudSpots.forEach(([x,z,y,w],i)=>placeProp('pastel-clouds.glb',{x,z,height:w*.45,y,yaw:i*2,drift:{r:6+i%4*2,speed:.012+(i%3)*.004,phase:i*2.2,bob:.8}}));
+    placeClouds(46);
   }
 
   // The meadow itself is cheap and also lies round the Homebase, so it is built at once; the rest waits until she leaves.
   const loadGround=()=>{if(state.ground)return;state.ground=true;buildGround();};
+  // A whole sky of pastel clouds. The model is read once and cloned, so 46 clouds cost one download.
+  async function placeClouds(count){
+    try{
+      const {scene:src}=await loadReefModel('./environment/props/pastel-clouds.glb');
+      const box=new T.Box3().setFromObject(src),size=box.getSize(new T.Vector3());
+      const rng=rngFrom(91);
+      for(let i=0;i<count;i++){
+        const model=src.clone(true);
+        const a=rng()*Math.PI*2,d=8+Math.sqrt(rng())*115;
+        const x=Math.cos(a)*d-10,z=Math.sin(a)*d*.9;
+        const y=15+rng()*20,w=9+rng()*13;
+        const k=w/Math.max(size.x,size.z,1e-6);
+        const holder=new T.Group();
+        model.scale.setScalar(k);
+        model.position.set(-(box.min.x+box.max.x)/2*k,-box.min.y*k,-(box.min.z+box.max.z)/2*k);
+        holder.add(model);holder.position.set(x,y,z);holder.rotation.y=rng()*6.28;
+        state.props.push(animateProps(model));
+        state.drifters.push({holder,r:5+rng()*9,speed:.008+rng()*.014,phase:rng()*6.28,bob:.5+rng()*.8,x,z,y});
+        group.add(holder);
+      }
+    }catch(e){/* clouds are optional */}
+  }
+
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
