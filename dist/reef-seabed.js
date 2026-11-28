@@ -244,13 +244,9 @@ export function buildSeabed(scene) {
     wg.setAttribute('position',new T.BufferAttribute(new Float32Array(wp),3));
     wg.setAttribute('uv',new T.BufferAttribute(new Float32Array(wuv),2));
     wg.setIndex(wi);wg.computeVertexNormals();
-    const cv=document.createElement('canvas');cv.width=cv.height=256;const g2=cv.getContext('2d');
-    g2.fillStyle='#4f9fc8';g2.fillRect(0,0,256,256);
-    const rr2=rngFrom(91);
-    for(let i=0;i<70;i++){const cx=rr2()*256,cy=rr2()*256,rx=8+rr2()*22,ry=rx*(.35+rr2()*.4);g2.strokeStyle=`rgba(${200+rr2()*55|0},255,255,${.25+rr2()*.35})`;g2.lineWidth=1.5+rr2()*2;
-      for(const [ox,oy] of [[0,0],[-256,0],[0,-256],[-256,-256],[256,0],[0,256]]){g2.beginPath();g2.ellipse(cx+ox,cy+oy,rx,ry,rr2()*3,0,6.3);g2.stroke();}}
-    const rip=new T.CanvasTexture(cv);rip.wrapS=rip.wrapT=T.RepeatWrapping;rip.repeat.set(3,3);rip.colorSpace=T.SRGBColorSpace;
-    const water=new T.Mesh(wg,new T.MeshStandardMaterial({color:hex('#2a86b4'),map:rip,emissive:hex('#2c9bd0'),emissiveMap:rip,emissiveIntensity:.3,roughness:.12,metalness:.15,polygonOffset:true,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
+    // Water surface baked from Joyce's Pond Tile, mirrored so it repeats without seams.
+    const rip=new T.TextureLoader().load('./environment/water-surface.jpg');rip.wrapS=rip.wrapT=T.RepeatWrapping;rip.repeat.set(2.2,3.6);rip.colorSpace=T.SRGBColorSpace;rip.anisotropy=8;
+    const water=new T.Mesh(wg,new T.MeshStandardMaterial({color:new T.Color(.42,.62,.85),map:rip,emissive:new T.Color(.35,.7,1),emissiveMap:rip,emissiveIntensity:.3,roughness:.12,metalness:.15,polygonOffset:true,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
     group.add(water);state.lagoonWave={geo:wg,rip,base:wp.slice()};
     state.lagoon=water;
     placeFootbridge();
@@ -262,7 +258,7 @@ export function buildSeabed(scene) {
       part.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.8);}});
       part.position.set(-(box.min.x+box.max.x)/2,-box.min.y,-(box.min.z+box.max.z)/2);
       const holder=new T.Group();holder.add(part);
-      holder.scale.set(10/1.9,2.0,4.2/1.18);holder.position.set(-44,.02-.296*2.0,5.5);group.add(holder);
+      holder.scale.set(10/1.9,3.2,4.6/1.18);holder.position.set(-44,.02-.296*3.2,5.5);group.add(holder);
     }catch(e){/* the lagoon is still crossable */}
   }
 
@@ -635,7 +631,7 @@ export function buildSeabed(scene) {
       if(px!==undefined)placeTiles(px,pz);
       for(const p of state.props)p.update(time);
       for(const d of state.drifters){const a=d.phase+time*d.speed*6.28;d.holder.position.set(d.x+Math.cos(a)*d.r,d.y+Math.sin(time*.4+d.phase)*d.bob,d.z+Math.sin(a)*d.r*.7);}
-      if(state.lagoon)state.lagoon.material.emissiveIntensity=.28+Math.sin(time*1.1)*.08;
+      if(state.lagoon)state.lagoon.material.emissiveIntensity=.22+Math.sin(time*1.1)*.05;
       const lw=state.lagoonWave;
       if(lw){
         const arr=lw.geo.attributes.position.array,base=lw.base;

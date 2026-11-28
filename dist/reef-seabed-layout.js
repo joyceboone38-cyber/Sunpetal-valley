@@ -88,7 +88,7 @@ export const seabedSolids=[
 export const seabedSolidsWorld=seabedSolids.map(o=>({...o,x:seabedFrame.x+o.x,z:seabedFrame.z+o.z}));
 
 // The Homebase footbridge: an arched deck over the lagoon. Walkers follow its height so she really crosses it.
-export const footbridge={x:-44,z:5.5,half:5,halfWidth:1.7,scaleY:2.0,drop:.296,lift:.02};
+export const footbridge={x:-44,z:5.5,half:5,halfWidth:1.9,scaleY:3.2,drop:.296,lift:.02};
 const bridgeProfile=[.296,.326,.356,.38,.419,.431,.45,.462,.472,.474,.472,.463,.45,.433,.406,.378,.357,.326,.296];
 export function bridgeDeckAt(worldX,worldZ){
   const dx=worldX-seabedFrame.x-footbridge.x,dz=worldZ-seabedFrame.z-footbridge.z;
