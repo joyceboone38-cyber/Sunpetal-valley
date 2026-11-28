@@ -18,7 +18,7 @@ export const seabedPads=[
 
 // Boardwalks as control points. Width is the full width in metres.
 export const seabedPaths=[
-  {id:'entrance',w:4.2,pts:[[0,50],[0,40],[0,28],[0,14]]},
+  {id:'entrance',w:4.2,pts:[[0,50],[0,40],[0,26],[0,9]]},
   {id:'boutique',w:3.4,pts:[[-10,2],[-16,4],[-21,6],[-26,8]]},
   {id:'crafting',w:3.4,pts:[[-2,-10],[-4,-16],[-5,-21],[-6,-25]]},
   {id:'kitchen',w:3.4,pts:[[8,-7],[14,-9],[18,-12],[21,-14]]},

@@ -36,7 +36,7 @@ export function buildSeabed(scene) {
   };
 
   function buildGround(){
-    const size=190,seg=150;
+    const size=190,seg=260;
     const geo=new T.PlaneGeometry(size,size,seg,seg);
     geo.rotateX(-Math.PI/2);
     geo.translate(0,0,6);
@@ -52,10 +52,9 @@ export function buildSeabed(scene) {
       pos.setY(i,(dune*hold-.1)*smooth(2,28,Math.hypot(x,z-6)*.7+near*.3));
       // Seaside Haven look: lush green meadow, warm sand paths with a wobbly edge, a darker tan verge.
       const n1=noise(x*.9+3,z*.9-5),n2=noise(x*.55-8,z*.55+4),wob=noise(x*1.7,z*1.7)*.45;
-      c.copy(grass);
-      if(n1>.15)c.copy(grassLight);
-      if(n1<-.3)c.copy(grassDeep);
-      if(n2>.66)c.copy(teal);
+      // One calm meadow: soft light and shade drifting across it, no hard patches.
+      c.copy(grass).lerp(grassLight,smooth(-.2,.6,n1)*.75).lerp(grassDeep,smooth(.1,.9,-n1)*.55);
+      c.lerp(teal,smooth(.5,1,n2)*.18);
       colors[i*3]=c.r*.13;colors[i*3+1]=c.g*.13;colors[i*3+2]=c.b*.13; // the game's sun is strong, so the sand is dimmed
     }
     geo.setAttribute('color',new T.BufferAttribute(colors,3));
