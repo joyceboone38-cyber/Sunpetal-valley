@@ -73,9 +73,9 @@ export function buildSeabed(scene) {
     const cobble=new T.TextureLoader().load('./environment/path-cobble.jpg');cobble.wrapS=cobble.wrapT=T.RepeatWrapping;cobble.colorSpace=T.SRGBColorSpace;cobble.anisotropy=8;
     const heightMap=new T.TextureLoader().load('./environment/path-height.jpg');heightMap.wrapS=heightMap.wrapT=T.RepeatWrapping;
     // cols: how many strips across a path. The cobbled layer is cut finely so the stones can really stand up (displacement).
-    const mk=(color,lift,widen,offset,tex)=>{
+    const mk=(color,lift,widen,offset,tex,part='both',hm=heightMap)=>{
       const pos=[],idx=[],uv=[],cols=tex?18:1,rings=tex?40:1,fine=tex?4:1;
-      for(const path of seabedSamples){
+      for(const path of part==='pads'?[]:seabedSamples){
         const base=pos.length/3,rowLen=cols+1;
         const dense=[];
         path.samples.forEach((sm,i,arr)=>{dense.push({sm,i});if(i<arr.length-1&&fine>1)for(let f=1;f<fine;f++){const t=f/fine,n2=arr[i+1];dense.push({sm:{x:sm.x+(n2.x-sm.x)*t,z:sm.z+(n2.z-sm.z)*t,heading:sm.heading+(n2.heading-sm.heading)*t},i:i+t});}});
@@ -87,7 +87,7 @@ export function buildSeabed(scene) {
           if(di>0&&!seabedPads.some(pd=>Math.hypot(sm.x-pd.x,sm.z-pd.z)<pd.r*.97)&&!(Math.hypot((sm.x-lagoon.x)/(lagoon.rx+.8),(sm.z-lagoon.z)/(lagoon.rz+.8))<1))for(let c=0;c<cols;c++){const a=base+(di-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
         });
       }
-      for(const pad of seabedPads){
+      for(const pad of part==='paths'?[]:seabedPads){
         const base=pos.length/3,seg=tex?180:64;
         pos.push(pad.x,lift,pad.z);uv.push(.5,.5);
         for(let ring=1;ring<=rings;ring++)for(let k=0;k<=seg;k++){
@@ -105,11 +105,15 @@ export function buildSeabed(scene) {
       g.setIndex(idx);g.computeVertexNormals();
       for(let i=0;i<g.attributes.normal.count;i++)g.attributes.normal.setXYZ(i,0,1,0);
       const mat=new T.MeshStandardMaterial({color:tex?new T.Color(.62,.6,.58):hex(color),map:tex||null,roughness:.95,polygonOffset:true,polygonOffsetFactor:offset,polygonOffsetUnits:offset,side:T.DoubleSide});
-      if(tex){mat.displacementMap=heightMap;mat.displacementScale=.08;mat.displacementBias=-.015;mat.bumpMap=heightMap;mat.bumpScale=3;}
+      if(tex){mat.displacementMap=hm;mat.displacementScale=.08;mat.displacementBias=-.015;mat.bumpMap=hm;mat.bumpScale=3;}
       const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh);
     };
     mk('#6f6240',.02,.6,-2);   // tan verge
-    mk('#9c8656',.045,0,-5,cobble);     // sand
+    // Plazas keep the cobble; the walking paths are packed earth (soil colour taken from the Terrain Tile).
+    const dirt=new T.TextureLoader().load('./environment/path-dirt.jpg');dirt.wrapS=dirt.wrapT=T.RepeatWrapping;dirt.colorSpace=T.SRGBColorSpace;dirt.anisotropy=8;
+    const dirtH=new T.TextureLoader().load('./environment/path-dirt-height.jpg');dirtH.wrapS=dirtH.wrapT=T.RepeatWrapping;
+    mk('#9c8656',.045,0,-5,cobble,'pads');
+    mk('#9c8656',.045,0,-5,dirt,'paths',dirtH);
   }
 
   function buildDecks(){
@@ -258,7 +262,7 @@ export function buildSeabed(scene) {
       part.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.8);}});
       part.position.set(-(box.min.x+box.max.x)/2,-box.min.y,-(box.min.z+box.max.z)/2);
       const holder=new T.Group();holder.add(part);
-      holder.scale.set(10/1.9,3.2,4.6/1.18);holder.position.set(-44,.02-.296*3.2,5.5);group.add(holder);
+      holder.scale.set(10/1.9,2.0,2.7/1.18);holder.position.set(-44,.02-.296*2.0,5.5);group.add(holder);
     }catch(e){/* the lagoon is still crossable */}
   }
 
@@ -271,12 +275,12 @@ export function buildSeabed(scene) {
     const greens=['#3fa84a','#56bd4c','#2f9a5a','#6fcd55'].map(hex);
     bushPts.forEach(([x,z],i)=>{
       const k=.5+rng()*.9;e.set(0,rng()*6,0);q.setFromEuler(e);
-      p.set(x,k*.55,z);sc.set(k*1.3,k*.85,k*1.2);m.compose(p,q,sc);bush.setMatrixAt(i,m);
+      p.set(x,k*.3,z);sc.set(k*.7,k*.5,k*.65);m.compose(p,q,sc);bush.setMatrixAt(i,m);
       bush.setColorAt(i,col.copy(greens[Math.floor(rng()*greens.length)]).multiplyScalar(.3));
     });
     group.add(bush);
     const flowerPts=place(520,5,62);
-    const fl=new T.InstancedMesh(new T.SphereGeometry(.13,8,6),new T.MeshStandardMaterial({roughness:.5,emissive:hex('#ffffff'),emissiveIntensity:.08}),flowerPts.length);
+    const fl=new T.InstancedMesh(new T.SphereGeometry(.08,8,6),new T.MeshStandardMaterial({roughness:.5,emissive:hex('#ffffff'),emissiveIntensity:.08}),flowerPts.length);
     const tones=['#ff7aa8','#ffd84a','#ffffff','#ff9b55','#c29bff','#7fd6ff'].map(hex);
     flowerPts.forEach(([x,z],i)=>{p.set(x,.14,z);sc.set(1,1,1);q.identity();m.compose(p,q,sc);fl.setMatrixAt(i,m);fl.setColorAt(i,tones[Math.floor(rng()*tones.length)]);});
     group.add(fl);
@@ -532,7 +536,7 @@ export function buildSeabed(scene) {
 
   // Terrain tiles: Joyce's real 3D grass blocks, laid edge to edge on a fixed grid in a patch that follows the player.
   // Only the leafy top of each tile is kept and instanced, and tiles stay off paths, pads, the pond and the lagoon.
-  const tiles={mesh:null,span:4.2,cells:'',max:72};
+  const tiles={mesh:null,span:2.5,cells:'',max:210};
   async function buildTiles(){
     try{
       const {scene:tile}=await loadReefModel('./environment/props/terrain-tile.glb');
@@ -561,10 +565,10 @@ export function buildSeabed(scene) {
     const sp=tiles.span,gx=Math.round((px-seabedFrame.x)/sp),gz=Math.round((pz-seabedFrame.z)/sp);
     const key=gx+','+gz;if(key===tiles.cells)return;tiles.cells=key;
     let n=0;
-    for(let dz=-5;dz<=5&&n<tiles.max;dz++)for(let dx=-5;dx<=5&&n<tiles.max;dx++){
+    for(let dz=-8;dz<=8&&n<tiles.max;dz++)for(let dx=-8;dx<=8&&n<tiles.max;dx++){
       const cx=(gx+dx)*sp,cz=(gz+dz)*sp;
       const h=sp/2;
-      if(Math.hypot(dx,dz)>4.9)continue;
+      if(Math.hypot(dx,dz)>8.2)continue;
       let clear=walkDistance(cx,cz)>h*.5;for(const ox of [-1,0,1])for(const oz of [-1,0,1])if(clear&&walkDistance(cx+ox*h,cz+oz*h)<-.9)clear=false;
       if(!clear)continue;
       if(Math.hypot((cx-pond.x),(cz-pond.z))<pond.r+sp)continue;
