@@ -95,15 +95,23 @@ export function createReefRenderer(canvas, {quality='high',simpleGraphics=false}
         color=max(vec3(0.),mix(vec3(luma),color,saturation));
         color*=mix(vec3(1.0),mix(vec3(.93,.98,1.08),vec3(1.06,.90,1.14),${glam.toFixed(3)}),shadows);
         color+=bloom*${(.095+.12*glam).toFixed(3)}*mix(vec3(1.),vec3(1.12,.80,1.18),${glam.toFixed(3)});
-        // Storybook shader: a warm golden-hour split tone, a soft painted ink line along strong edges, and a gentle dreamy haze.
+        // Enchanted look (Sims-style): soft painterly smoothing, a gentle depth haze that blurs the distance, warm golden tone, lifted soft shadows and a dreamy glow.
+        float far=smoothstep(.45,1.0,vUv.y);
+        vec3 soft=color;
+        for(int i=0;i<8;i++){
+          float a=float(i)*.785398;
+          soft+=texture2D(sceneColor,vUv+vec2(cos(a),sin(a))*texel*(1.2+far*5.5)).rgb;
+        }
+        soft/=9.;
+        color=mix(color,soft,.18+far*.6);
         float l2=dot(color,vec3(.2126,.7152,.0722));
         color*=mix(vec3(1.0,.93,.86),vec3(1.07,1.0,.90),smoothstep(.1,.9,l2));
         color=mix(color,color*vec3(1.06,.97,.92)+vec3(.012,.004,.0),.5);
-        float gx=lum(vec2(-1.,-1.))+2.*lum(vec2(-1.,0.))+lum(vec2(-1.,1.))-lum(vec2(1.,-1.))-2.*lum(vec2(1.,0.))-lum(vec2(1.,1.));
-        float gy=lum(vec2(-1.,-1.))+2.*lum(vec2(0.,-1.))+lum(vec2(1.,-1.))-lum(vec2(-1.,1.))-2.*lum(vec2(0.,1.))-lum(vec2(1.,1.));
-        float ink=smoothstep(.55,1.4,length(vec2(gx,gy)));
-        color=mix(color,color*vec3(.52,.40,.46),ink*.25);
-        color+=bloom*.05*vec3(1.,.82,.62);
+        color=mix(vec3(l2),color,.92);
+        color=color*.94+vec3(.035,.026,.032)*(1.-l2);
+        color=mix(color,smoothstep(0.,1.,color),.18);
+        color+=bloom*.16*vec3(1.,.84,.66);
+        color+=vec3(1.,.82,.6)*pow(max(l2-.55,0.),2.)*.22;
         vec2 edge=(vUv-.5)*2.;
         color*=1.-.14*smoothstep(.42,1.85,dot(edge,edge));
         gl_FragColor=vec4(color,1.);
