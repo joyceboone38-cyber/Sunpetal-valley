@@ -16,6 +16,9 @@ export const seabedPads=[
   {id:'entrance',name:'Town Entrance',zone:0,x:0,z:50,r:4.6,kind:'gate'}
 ];
 
+// Empty lots of the Homebase village: cleared dirt where each home will stand (a 3.7 m lot plus yard).
+export const homeLots=[-20,-34,-48].flatMap((z,i)=>[{id:'lotW'+(i+1),x:-76.4,z,r:3,kind:'lot'},{id:'lotE'+(i+1),x:-55.6,z,r:3,kind:'lot'}]);
+
 // Boardwalks as control points. Width is the full width in metres.
 export const seabedPaths=[
   {id:'entrance',w:4.2,pts:[[0,50],[0,40],[0,26],[0,9]]},
@@ -26,6 +29,11 @@ export const seabedPaths=[
   {id:'townhall',w:3.6,pts:[[6,9],[10,16],[13,23],[15,29]]},
   // The long path and bridge west to the Homebase.
   {id:'homebase',w:3.4,pts:[[-26,8],[-34,7],[-44,5.5],[-52,4.4],[-62,2.6],[-70,1.6]]},
+  // The Homebase village: a dirt lane north from the Shell Home with side paths that end at empty lots where homes will go.
+  {id:'village',w:3.4,pts:[[-70,1.6],[-66,1],[-66,-10],[-66,-22],[-66,-34],[-66,-46],[-66,-52]]},
+  {id:'shellhome',w:2.4,pts:[[-72.5,-2.2],[-69,-2.7],[-66,-3]]},
+  {id:'lotW1',w:2.2,pts:[[-66,-20],[-70,-20],[-73.2,-20]]},{id:'lotW2',w:2.2,pts:[[-66,-34],[-70,-34],[-73.2,-34]]},{id:'lotW3',w:2.2,pts:[[-66,-48],[-70,-48],[-73.2,-48]]},
+  {id:'lotE1',w:2.2,pts:[[-66,-20],[-62,-20],[-58.8,-20]]},{id:'lotE2',w:2.2,pts:[[-66,-34],[-62,-34],[-58.8,-34]]},{id:'lotE3',w:2.2,pts:[[-66,-48],[-62,-48],[-58.8,-48]]},
   // The outskirt homes: long winding boardwalks, one from the Boutique side and one from the Kitchen side.
   {id:'homeL',w:2.6,pts:[[-26,8],[-37,3],[-43,-8],[-40,-18],[-36,-26],[-33,-33]]},
   {id:'homeR',w:2.6,pts:[[21,-14],[30,-17],[38,-20],[40,-27],[37,-31],[33,-33]]}
@@ -66,7 +74,7 @@ export const seabedSamples=sampled;
 export function boardwalkAt(worldX,worldZ){
   const x=worldX-seabedFrame.x,z=worldZ-seabedFrame.z;
   // The whole meadow is walkable. Only the lagoon, the pond and the open sea beyond the town are swum.
-  if(x>-72&&x<76&&z>-72&&z<74){
+  if(x>-104&&x<76&&z>-72&&z<74){
     const inLagoon=Math.hypot((x+44)/3.9,(z-5.5)/7.1)<1&&!(Math.abs(x+44)<5&&Math.abs(z-5.5)<1.9);
     const inPond=Math.hypot(x+17,z+17)<4.2;
     return !inLagoon&&!inPond;

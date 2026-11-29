@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { seabedFrame, seabedPads, seabedSamples, deckHeight } from './reef-seabed-layout.js';
+import { seabedFrame, seabedPads, homeLots, seabedSamples, deckHeight } from './reef-seabed-layout.js';
 import { loadReefModel } from './reef-model-loader.js';
 import { animateProps } from './prop-motion.js';
 
@@ -30,7 +30,7 @@ export function buildSeabed(scene) {
   for(const path of seabedSamples)for(let i=0;i<path.samples.length;i+=2)walkPoints.push([path.samples[i].x,path.samples[i].z,path.w/2]);
   const walkDistance=(x,z)=>{
     let best=1e9;
-    for(const pad of seabedPads)best=Math.min(best,Math.hypot(x-pad.x,z-pad.z)-pad.r);
+    for(const pad of [...seabedPads,...homeLots])best=Math.min(best,Math.hypot(x-pad.x,z-pad.z)-pad.r);
     for(const [px,pz,half] of walkPoints){const d=Math.hypot(x-px,z-pz)-half;if(d<best)best=d;}
     return best;
   };
@@ -75,7 +75,7 @@ export function buildSeabed(scene) {
     // cols: how many strips across a path. The cobbled layer is cut finely so the stones can really stand up (displacement).
     const mk=(color,lift,widen,offset,tex,part='both',hm=heightMap)=>{
       const pos=[],idx=[],uv=[],cols=tex?18:1,rings=tex?40:1,fine=tex?4:1;
-      for(const path of part==='pads'?[]:seabedSamples){
+      for(const path of part==='pads'||part==='lots'?[]:seabedSamples){
         const base=pos.length/3,rowLen=cols+1;
         const dense=[];
         path.samples.forEach((sm,i,arr)=>{dense.push({sm,i});if(i<arr.length-1&&fine>1)for(let f=1;f<fine;f++){const t=f/fine,n2=arr[i+1];dense.push({sm:{x:sm.x+(n2.x-sm.x)*t,z:sm.z+(n2.z-sm.z)*t,heading:sm.heading+(n2.heading-sm.heading)*t},i:i+t});}});
@@ -84,10 +84,10 @@ export function buildSeabed(scene) {
           const nx=Math.cos(sm.heading),nz=-Math.sin(sm.heading);
           const run=(i*.5)/(path.w*1.0);
           for(let c=0;c<=cols;c++){const f=1-2*c/cols;pos.push(sm.x+nx*w*f,lift,sm.z+nz*w*f);uv.push(c/cols*2.2,run*2.2);}
-          if(di>0&&!seabedPads.some(pd=>Math.hypot(sm.x-pd.x,sm.z-pd.z)<pd.r*.97)&&!(Math.hypot((sm.x-lagoon.x)/(lagoon.rx+.8),(sm.z-lagoon.z)/(lagoon.rz+.8))<1))for(let c=0;c<cols;c++){const a=base+(di-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
+          if(di>0&&![...seabedPads,...homeLots].some(pd=>Math.hypot(sm.x-pd.x,sm.z-pd.z)<pd.r*.97)&&!(Math.hypot((sm.x-lagoon.x)/(lagoon.rx+.8),(sm.z-lagoon.z)/(lagoon.rz+.8))<1))for(let c=0;c<cols;c++){const a=base+(di-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
         });
       }
-      for(const pad of part==='paths'?[]:seabedPads){
+      for(const pad of part==='paths'?[]:part==='pads'?seabedPads:part==='lots'?homeLots:[...seabedPads,...homeLots]){
         const base=pos.length/3,seg=tex?180:64;
         pos.push(pad.x,lift,pad.z);uv.push(.5,.5);
         for(let ring=1;ring<=rings;ring++)for(let k=0;k<=seg;k++){
@@ -114,6 +114,7 @@ export function buildSeabed(scene) {
     const dirtH=new T.TextureLoader().load('./environment/path-dirt-height.jpg');dirtH.wrapS=dirtH.wrapT=T.RepeatWrapping;
     mk('#9c8656',.045,0,-5,cobble,'pads');
     mk('#9c8656',.045,0,-5,dirt,'paths',dirtH);
+    mk('#9c8656',.045,0,-5,dirt,'lots',dirtH);
   }
 
   function buildDecks(){
@@ -536,7 +537,7 @@ export function buildSeabed(scene) {
 
   // Terrain tiles: Joyce's real 3D grass blocks, laid edge to edge on a fixed grid in a patch that follows the player.
   // Only the leafy top of each tile is kept and instanced, and tiles stay off paths, pads, the pond and the lagoon.
-  const tiles={mesh:null,span:2.5,cells:'',max:210};
+  const tiles={mesh:null,span:2.5,cells:'',max:260};
   async function buildTiles(){
     try{
       const {scene:tile}=await loadReefModel('./environment/props/terrain-tile.glb');
@@ -574,7 +575,12 @@ export function buildSeabed(scene) {
       if(Math.hypot((cx-pond.x),(cz-pond.z))<pond.r+sp)continue;
       if(Math.hypot((cx-lagoon.x)/(lagoon.rx+sp),(cz-lagoon.z)/(lagoon.rz+sp))<1)continue;
       if(Math.hypot(cx+77,(cz-1))<14)continue;
-      tmpM.makeTranslation(cx,.12,cz);t.setMatrixAt(n++,tmpM);
+      // Every tile is turned a random way, nudged and slightly enlarged so the patches overlap into one natural lawn, not a grid.
+      const ci=gx+dx,cj=gz+dz,r1=Math.abs(Math.sin(ci*12.9898+cj*78.233)*43758.5453)%1,r2=Math.abs(Math.sin(ci*39.3468+cj*11.135)*24634.6345)%1,r3=Math.abs(Math.sin(ci*73.156+cj*52.235)*13758.2)%1;
+      tmpE.set(0,r1*Math.PI*2,0);tmpQ.setFromEuler(tmpE);
+      tmpP.set(cx+(r2-.5)*.5,.115+r3*.025,cz+(r3-.5)*.5);
+      tmpS.set(1.2+r2*.1,1,1.2+r3*.1);
+      tmpM.compose(tmpP,tmpQ,tmpS);t.setMatrixAt(n++,tmpM);
     }
     t.count=n;t.instanceMatrix.needsUpdate=true;
   }

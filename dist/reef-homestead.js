@@ -70,7 +70,7 @@ function cropInstances(parent,kind,materials){
 
 // Model-space height of the plot tops in the Pearl Reef Sanctuary (measured from the file).
 const sanctuaryPlotTop=.1186;
-const plotScale=.62;
+const plotScale=.36;
 
 export function buildFarmIsland(scene,layout,materials){
   const {farmIsland,fieldPlots}=layout;

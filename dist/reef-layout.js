@@ -51,6 +51,11 @@ const fieldPlots=plotModel.map(([mx,mz],index)=>{
   const x=farmIsland.x+mx*farmIsland.scale,z=farmIsland.z+mz*farmIsland.scale;
   return {x,z,number:index+1,approach:{x,z:z+1.08},yaw:plotYaw,added:index===11};
 });
+// Plots are drawn small, to the Siren's size, so they sit closer together round the middle of the field.
+{
+  const cx=fieldPlots.reduce((s,p)=>s+p.x,0)/fieldPlots.length,cz=fieldPlots.reduce((s,p)=>s+p.z,0)/fieldPlots.length,k=.58;
+  fieldPlots.forEach(p=>{p.x=cx+(p.x-cx)*k;p.z=cz+(p.z-cz)*k;p.approach={x:p.x,z:p.z+.72};});
+}
 const travelLandings = {
   home: {x:-20,z:11}, // south of the fountain, on the plaza deck
   reef: { x: 12, z: -1.5 }

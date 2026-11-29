@@ -1159,7 +1159,7 @@ export function createReef(canvas, places) {
     loadSeaLife(scene,{center:seaCenter,radius:24,floorY:-2,basePath:'./assets/sea-life/',quality}).then(life=>{seaLife=life;}).catch(()=>{});
   };
   const farmBedBoxes=places.fieldPlots.map(({x,z})=>new T.Box3(
-    new T.Vector3(x-.9,-.1,z-.9),new T.Vector3(x+.9,.9,z+.9)
+    new T.Vector3(x-.55,-.1,z-.55),new T.Vector3(x+.55,.9,z+.55)
   ));
   const farmBedGlow=mesh(farmArea.group,new T.TubeGeometry(new T.CatmullRomCurve3(
     gardenOutline(1.0,1.0,.2).getPoints(16).slice(0,-1).map(point=>new T.Vector3(point.x,0,point.y)),true
