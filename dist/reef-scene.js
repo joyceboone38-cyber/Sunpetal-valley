@@ -1318,8 +1318,11 @@ export function createReef(canvas, places) {
     const middle=1-T.MathUtils.smoothstep(Math.abs(player.x-1.5),2.5,11);
     const targetFraming=reduceMotion?0:Math.max(middle,current?.88:0);
     channelFraming+=(targetFraming-channelFraming)*smoothing*.65;
-    focus.x+=(player.x+lookAhead-homeFraming*.9-focus.x)*smoothing;
-    focus.z+=(player.z-1.8-homeFraming*1.65+player.vz*.18-channelFraming*1.65-focus.z)*smoothing;
+    // Outdoors the camera locks on her: no look-ahead and no framing offsets, so she stays in the middle of the screen.
+    const lock=space==='outdoor'?1:0,free=1-lock;
+    const focusSmooth=1-Math.exp(-dt*(reduceMotion?16:lock?20:5));
+    focus.x+=(player.x+free*(lookAhead-homeFraming*.9)-focus.x)*focusSmooth;
+    focus.z+=(player.z-free*(1.8+homeFraming*1.65-player.vz*.18+channelFraming*1.65)-focus.z)*focusSmooth;
     // Swimmer and camera ride the plaza's floors, bridges and stairs.
     const floorNow=space==='outdoor'?places.floorAt(player.x,player.z):0;
     floorFollow+=(floorNow-floorFollow)*(1-Math.exp(-dt*(reduceMotion?16:6)));
