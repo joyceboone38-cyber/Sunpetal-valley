@@ -11,6 +11,8 @@ const action = document.querySelector('#interact');
 const travelButton = document.querySelector('#travel');
 const areaAction = document.querySelector('#area-action');
 const farmAccess = document.querySelector('#farm-access');
+let villageGo = document.querySelector('#village-go');
+if(!villageGo){villageGo=document.createElement('button');villageGo.type='button';villageGo.id='village-go';villageGo.textContent='Homes Village';const cs=getComputedStyle(farmAccess);['display','width','minHeight','marginTop','padding','border','borderRadius','background','color','fontSize','fontWeight','fontFamily','cursor','boxShadow'].forEach(k=>{villageGo.style[k]=cs[k];});villageGo.style.display='block';farmAccess.after(villageGo);}
 const guide = document.querySelector('#guide');
 const questName = document.querySelector('#questName');
 const questText = document.querySelector('#questText');
@@ -401,6 +403,7 @@ function frame(now) {
   travelButton.disabled = !canTravel;
   farmAccess.hidden=player.space==='farm';
   farmAccess.disabled=Boolean(current);
+  villageGo.hidden=player.space==='cottage';villageGo.disabled=Boolean(current);
   document.querySelector('#life-open').disabled=Boolean(current);
   const travelLabel = inBoutique()?'Leave Boutique':player.space==='cottage'?'Leave cottage':player.space==='farm'?'Return to the Plaza'
     :current?'Traveling…':player.x<4.5?'Travel to Moonlace':'Return to Sunpetal';
@@ -569,6 +572,7 @@ window.addEventListener('blur', () => {
 action.addEventListener('click',interact);
 travelButton.addEventListener('click',travel);
 areaAction.addEventListener('click',()=>{if(!menuOpen())nearbyAreaAction()?.run?.();});
+villageGo.addEventListener('click',()=>{if(!current&&!menuOpen()&&player.space!=='cottage')changeSpace('outdoor',{x:-86,z:-8},Math.PI);});
 farmAccess.addEventListener('click',()=>{if(!current&&!menuOpen())openFarm();});
 for (const button of spotButtons) button.addEventListener('click', () => chooseSpot(Number(button.dataset.fountainSpot)));
 document.querySelector('#burst').addEventListener('click', () => { if(!cooking)boostUntil = performance.now()+1200; });
