@@ -1230,7 +1230,7 @@ export function createReef(canvas, places) {
     targetPitch=T.MathUtils.clamp(targetPitch+vertical,-.46,.55);
   }
   function zoomCamera(factor){
-    targetZoom=T.MathUtils.clamp(targetZoom*factor,.24,1.8);
+    targetZoom=T.MathUtils.clamp(targetZoom*factor,lastSpace==='cottage'?.24:.07,1.8);
   }
   function resetCamera(){
     targetYaw=targetPitch=0;
@@ -1475,15 +1475,15 @@ export function createReef(canvas, places) {
       zoom=T.MathUtils.lerp(zoom,targetZoom,response);
       if(Math.abs(yaw)+Math.abs(pitch)+Math.abs(zoom-1)>.0001){
         offset.subVectors(camera.position,aim);
-        const distance=Math.max(2.55,offset.length()*zoom);
+        const distance=Math.max(lastSpace==='cottage'?2.55:1.15,offset.length()*zoom);
         const azimuth=Math.atan2(offset.x,offset.z)+yaw;
         const elevation=T.MathUtils.clamp(Math.atan2(offset.y,Math.hypot(offset.x,offset.z))+pitch,.18,1.27);
-        const centered=T.MathUtils.smoothstep(zoom,.27,.76);
+        const centered=T.MathUtils.smoothstep(zoom,.12,.5);
         aim.x=T.MathUtils.lerp(player.x,aim.x,centered);
         aim.y=T.MathUtils.lerp(.79,aim.y,centered);
         aim.z=T.MathUtils.lerp(player.z,aim.z,centered);
         camera.position.copy(aim).add(offset.setFromSphericalCoords(distance,Math.PI/2-elevation,azimuth));
-        camera.position.y=Math.max(1.02,camera.position.y);
+        camera.position.y=Math.max(lastSpace==='cottage'?1.02:.55,camera.position.y);
       }
     }
     const cookingTarget=inCottage&&cooking?1:0;
