@@ -65,6 +65,12 @@ export const seabedSamples=sampled;
 // True where the town has a wooden floor under the point (world coordinates).
 export function boardwalkAt(worldX,worldZ){
   const x=worldX-seabedFrame.x,z=worldZ-seabedFrame.z;
+  // The whole meadow is walkable. Only the lagoon, the pond and the open sea beyond the town are swum.
+  if(x>-72&&x<76&&z>-72&&z<74){
+    const inLagoon=Math.hypot((x+44)/3.9,(z-5.5)/7.1)<1&&!(Math.abs(x+44)<5&&Math.abs(z-5.5)<1.9);
+    const inPond=Math.hypot(x+17,z+17)<4.2;
+    return !inLagoon&&!inPond;
+  }
   for(const pad of seabedPads)if(Math.hypot(x-pad.x,z-pad.z)<=pad.r)return true;
   for(const path of sampled){
     const half=path.w/2;
