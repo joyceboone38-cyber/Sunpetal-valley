@@ -94,7 +94,9 @@ export const seabedWorld=id=>{
 };
 
 // Things the swimmer cannot pass through (local metres, radius). The fountain basin is the first.
-export const seabedSolids=[
+// Set to false to bring back the old town models and their collision.
+export const CLEAR_TOWN_MODELS=true;
+export const seabedSolids=CLEAR_TOWN_MODELS?[]:[
   ...homeLots.map(l=>({id:'house-'+l.id,x:l.x-Math.sin(l.yaw)*1.2,z:l.z-Math.cos(l.yaw)*1.2,r:2.2})),
   {id:'fountain',x:0,z:0,r:3.6},
   {id:'boutique',x:-26,z:8,r:3.3},{id:'crafting',x:-6,z:-25,r:3.4},{id:'kitchen',x:21,z:-14,r:3},

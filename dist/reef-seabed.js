@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { seabedFrame, seabedPads, homeLots, seabedSamples, deckHeight } from './reef-seabed-layout.js';
+import { CLEAR_TOWN_MODELS, seabedFrame, seabedPads, homeLots, seabedSamples, deckHeight } from './reef-seabed-layout.js';
 import { loadReefModel } from './reef-model-loader.js';
 import { animateProps } from './prop-motion.js';
 
@@ -642,7 +642,7 @@ export function buildSeabed(scene) {
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    loadGround();buildPaths();buildBridge();buildPond();buildLanterns();buildFountain();buildScatter();buildProps();buildTown();buildKit();buildTiles();
+    loadGround();buildPaths();buildBridge();buildPond();if(!CLEAR_TOWN_MODELS){buildLanterns();buildFountain();buildScatter();buildProps();buildTown();buildKit();}buildTiles();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
