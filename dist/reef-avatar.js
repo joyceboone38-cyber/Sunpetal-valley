@@ -8,6 +8,7 @@ import { createSwimMotion } from './reef-motion.js';
 
 export const outfits = [
   {id:'Pearl-Potion-Siren',name:'Pearl Potion Siren'},
+  {id:'Pearl-Tide-Enchantress',name:'Pearl Tide Enchantress'},
   {id:'Sea-Fairy',name:'Sea Fairy'}
 ];
 

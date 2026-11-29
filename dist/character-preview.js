@@ -9,6 +9,7 @@ import { prepareCharacterExpression } from './character-expression.js';
 
 const models = [
   ['Pearl-Potion-Siren', 'Pearl Potion Siren'],
+  ['Pearl-Tide-Enchantress', 'Pearl Tide Enchantress'],
   ['Sea-Fairy', 'Sea Fairy']
 ];
 const canvas = document.querySelector('#preview');

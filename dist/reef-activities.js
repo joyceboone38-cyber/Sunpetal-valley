@@ -20,7 +20,7 @@ const recipes=[
 ];
 const tabs=['Wardrobe','Garden','Market','Boutique','Home','Kitchen','Explore','Workshop'];
 // Prices in shells. The first outfit is free, and any look you already wear stays yours.
-const outfitPrices={'Pearl-Potion-Siren':0,'Sea-Fairy':0};
+const outfitPrices={'Pearl-Potion-Siren':0,'Pearl-Tide-Enchantress':0,'Sea-Fairy':0};
 const shellCap=999999999;
 const starterShells=40;
 const starterSeeds={moonlace:6,starkelp:4};
