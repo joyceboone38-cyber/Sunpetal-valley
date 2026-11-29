@@ -121,7 +121,9 @@ function updateCooking(now){
   finish();
 }
 
+let doorBusy=false,doorArmed=false;
 function changeSpace(space,arrival,heading,room){
+  doorArmed=false;
   Object.assign(player,arrival,{space,heading,vx:0,vz:0,room:space==='cottage'?room:undefined});
   keys.clear();
   target=pendingAction=pendingVisit=undefined;
@@ -403,6 +405,18 @@ function frame(now) {
   const travelLabel = inBoutique()?'Leave Boutique':player.space==='cottage'?'Leave cottage':player.space==='farm'?'Return to the Plaza'
     :current?'Traveling…':player.x<4.5?'Travel to Moonlace':'Return to Sunpetal';
   if (travelButton.textContent !== travelLabel) travelButton.textContent = travelLabel;
+  // Doors open by themselves: step up to one and it swings open, then she goes inside.
+  {
+    const doors=[{p:cottageDoor,spaces:['outdoor','farm'],r:1.15,run:openCottage},{p:boutiqueDoor,spaces:['outdoor'],r:1.3,run:openBoutique}];
+    const near=doors.find(d=>d.spaces.includes(player.space)&&distance(player,d.p)<d.r);
+    if(!near&&!doorBusy&&!doors.some(d=>d.spaces.includes(player.space)&&distance(player,d.p)<d.r+.9))doorArmed=true;
+    if(near&&doorArmed&&!doorBusy&&!current&&!cooking){
+      doorBusy=true;keys.clear();target=pendingAction=pendingVisit=undefined;
+      view.swingDoor?.(near.p.x,near.p.z,true);
+      setTimeout(()=>{near.run();view.swingDoor?.(near.p.x,near.p.z,false);doorBusy=false;},520);
+    }
+    view.updateDoors?.(dt);
+  }
   const here=nearbyAreaAction(wallTime);
   areaAction.hidden=!here;
   areaAction.disabled=Boolean(here?.disabled);

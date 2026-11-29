@@ -1563,8 +1563,28 @@ export function createReef(canvas, places) {
       camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,pitch,zoom}
     };
   }
+  // Doors: finds the door leaf of whichever building stands at a doorway (a node named like Door, not its frame or handle) and swings it open or shut.
+  const doorSwings=[],doorPoint=new T.Vector3();
+  function swingDoor(x,z,open){
+    let best,bd=4.5;
+    plaza.group.traverse(o=>{
+      if(!/door/i.test(o.name)||/frame|knob|handle|mat|step|sign|window|lantern|light|arch/i.test(o.name))return;
+      o.getWorldPosition(doorPoint);const d=Math.hypot(doorPoint.x-x,doorPoint.z-z);
+      if(d<bd){bd=d;best=o;}
+    });
+    if(!best)return;
+    if(best.userData.closedY===undefined)best.userData.closedY=best.rotation.y;
+    doorSwings.push({node:best,from:best.rotation.y,to:best.userData.closedY+(open?-1.6:0),t:0});
+  }
+  function updateDoors(dt){
+    for(let i=doorSwings.length-1;i>=0;i--){
+      const s=doorSwings[i];s.t=Math.min(1,s.t+dt/.45);const e=s.t*s.t*(3-2*s.t);
+      s.node.rotation.y=s.from+(s.to-s.from)*e;
+      if(s.t>=1)doorSwings.splice(i,1);
+    }
+  }
   return {
-    render,pick,pickFarmBed,hitsWardrobe,hitsKitchen,hitsMoonlacePearl,inspect,setQuality,setFitting:value=>{fitting=value;},
+    swingDoor,updateDoors,render,pick,pickFarmBed,hitsWardrobe,hitsKitchen,hitsMoonlacePearl,inspect,setQuality,setFitting:value=>{fitting=value;},
     rotateCamera,zoomCamera,resetCamera,cameraHeading:()=>yaw,
     prepareArea:area=>regionalArt?.ensure(area),
     dispose(){
