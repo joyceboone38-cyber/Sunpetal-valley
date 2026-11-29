@@ -487,6 +487,19 @@ export function buildSeabed(scene) {
       group.add(holder);
     }catch(e){/* a missing prop is skipped */}
   }
+  // The NPC homes: Joyce's Cottage Home Lot on every empty village lot, door and gate turned to the lane.
+  async function placeHomes(){
+    try{
+      const {scene:src}=await loadReefModel('./environment/props/cottage-home-lot.glb');
+      const k=2.45; // door about as tall as the Siren, so the 3.7 m lot is about 9 m
+      homeLots.forEach(lot=>{
+        const model=src.clone(true);model.scale.setScalar(k);
+        const holder=new T.Group();holder.add(model);holder.position.set(lot.x,.04,lot.z);holder.rotation.y=lot.yaw;
+        const gate=model.getObjectByName('Wooden_Gate');if(gate)gate.rotation.y=-1.6;
+        state.props.push(animateProps(model));group.add(holder);
+      });
+    }catch(e){/* homes are optional */}
+  }
   // Moves a spot outwards until it is clear of boardwalks, so a tree never grows through the planks.
   const clear=(x,z,gap)=>{
     for(let i=0;i<30&&walkDistance(x,z)<gap;i++){const d=Math.hypot(x,z)||1;x+=x/d*.8;z+=z/d*.8;}
@@ -598,6 +611,7 @@ export function buildSeabed(scene) {
     [[-8,6,-6,.8],[10,-3,-9,.65],[-3,-12,8,.9],[6,18,5,.75]].forEach(([x,z,r,sp],i)=>
       placeProp('cloud-jelly.glb',{x,z,height:1.3,y:9+i*1.2,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
     placeClouds(46);
+    placeHomes();
   }
 
   // The meadow itself is cheap and also lies round the Homebase, so it is built at once; the rest waits until she leaves.

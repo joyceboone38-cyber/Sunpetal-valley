@@ -17,7 +17,7 @@ export const seabedPads=[
 ];
 
 // Empty lots of the Homebase village: cleared dirt where each home will stand (a 3.7 m lot plus yard).
-export const homeLots=[-20,-34,-48].flatMap((z,i)=>[{id:'lotW'+(i+1),x:-76.4,z,r:3,kind:'lot'},{id:'lotE'+(i+1),x:-55.6,z,r:3,kind:'lot'}]);
+export const homeLots=[-20,-34,-48].flatMap((z,i)=>[{id:'lotW'+(i+1),x:-77.2,z,r:5,yaw:Math.PI/2,kind:'lot'},{id:'lotE'+(i+1),x:-54.8,z,r:5,yaw:-Math.PI/2,kind:'lot'}]);
 
 // Boardwalks as control points. Width is the full width in metres.
 export const seabedPaths=[
@@ -32,8 +32,8 @@ export const seabedPaths=[
   // The Homebase village: a dirt lane north from the Shell Home with side paths that end at empty lots where homes will go.
   {id:'village',w:3.4,pts:[[-70,1.6],[-66,1],[-66,-10],[-66,-22],[-66,-34],[-66,-46],[-66,-52]]},
   {id:'shellhome',w:2.4,pts:[[-72.5,-2.2],[-69,-2.7],[-66,-3]]},
-  {id:'lotW1',w:2.2,pts:[[-66,-20],[-70,-20],[-73.2,-20]]},{id:'lotW2',w:2.2,pts:[[-66,-34],[-70,-34],[-73.2,-34]]},{id:'lotW3',w:2.2,pts:[[-66,-48],[-70,-48],[-73.2,-48]]},
-  {id:'lotE1',w:2.2,pts:[[-66,-20],[-62,-20],[-58.8,-20]]},{id:'lotE2',w:2.2,pts:[[-66,-34],[-62,-34],[-58.8,-34]]},{id:'lotE3',w:2.2,pts:[[-66,-48],[-62,-48],[-58.8,-48]]},
+  {id:'lotW1',w:2.2,pts:[[-66,-20],[-70,-20],[-72.4,-20]]},{id:'lotW2',w:2.2,pts:[[-66,-34],[-70,-34],[-72.4,-34]]},{id:'lotW3',w:2.2,pts:[[-66,-48],[-70,-48],[-72.4,-48]]},
+  {id:'lotE1',w:2.2,pts:[[-66,-20],[-62,-20],[-59.6,-20]]},{id:'lotE2',w:2.2,pts:[[-66,-34],[-62,-34],[-59.6,-34]]},{id:'lotE3',w:2.2,pts:[[-66,-48],[-62,-48],[-59.6,-48]]},
   // The outskirt homes: long winding boardwalks, one from the Boutique side and one from the Kitchen side.
   {id:'homeL',w:2.6,pts:[[-26,8],[-37,3],[-43,-8],[-40,-18],[-36,-26],[-33,-33]]},
   {id:'homeR',w:2.6,pts:[[21,-14],[30,-17],[38,-20],[40,-27],[37,-31],[33,-33]]}
@@ -95,6 +95,7 @@ export const seabedWorld=id=>{
 
 // Things the swimmer cannot pass through (local metres, radius). The fountain basin is the first.
 export const seabedSolids=[
+  ...homeLots.map(l=>({id:'house-'+l.id,x:l.x-Math.sin(l.yaw)*1.2,z:l.z-Math.cos(l.yaw)*1.2,r:2.2})),
   {id:'fountain',x:0,z:0,r:3.6},
   {id:'boutique',x:-26,z:8,r:3.3},{id:'crafting',x:-6,z:-25,r:3.4},{id:'kitchen',x:21,z:-14,r:3},
   {id:'potion',x:31,z:7,r:3.9},{id:'townhall',x:15,z:29,r:2.9},{id:'homeL',x:-33,z:-33,r:3.3},{id:'homeR',x:33,z:-33,r:3.1}
