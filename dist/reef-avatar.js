@@ -131,6 +131,86 @@ export function createAvatar(scene) {
     const rate=Math.max(dt,Math.min(.085,time-lastTime));
     lastTime=time;
     current.mixer.update(rate);
+    // Hair and skirt motion: the hair and skirt bones trail behind her as she moves, spring back when she stops, and drift in a light breeze.
+    {
+      const pv=current.pivot;
+      if(!pv.userData.flow){
+        const list=[];
+        pv.traverse(o=>{
+          if(!o.isBone)return;
+          let m=/^hair(\d)$/.exec(o.name);
+          if(m)list.push({bone:o,w:[0,.55,.95,1.35][+m[1]]||1,hair:true});
+          m=/^skirt(\d+)_(\d)$/.exec(o.name);
+          if(m)list.push({bone:o,w:[.5,.85,1.15][+m[2]]||1,hair:false,ph:+m[1]*.8});
+        });
+        pv.userData.flow={list,x:0,z:0,vx:0,vz:0};
+      }
+      const fl=pv.userData.flow;
+      if(fl.list.length&&!reducedMotion){
+        const step=Math.min(dt,.05);
+        const gain=inWater?.085:.07,cap=inWater?.5:.38;
+        let tx=-player.vx*gain,tz=-player.vz*gain;
+        const mag=Math.hypot(tx,tz);if(mag>cap){tx*=cap/mag;tz*=cap/mag;}
+        tx+=Math.sin(time*1.5)*.05+Math.sin(time*2.7+1)*.025;tz+=Math.cos(time*1.2+2)*.05+Math.cos(time*2.3)*.025;
+        // Damped spring toward the target, slightly under-damped so it swings and settles.
+        fl.vx+=((tx-fl.x)*46-fl.vx*6.2)*step;fl.vz+=((tz-fl.z)*46-fl.vz*6.2)*step;
+        fl.x+=fl.vx*step;fl.z+=fl.vz*step;
+        const down=new T.Vector3(0,-1,0),dir=new T.Vector3(fl.x,0,fl.z),ang=dir.length();
+        if(ang>1e-4){
+          dir.normalize();
+          const axis=new T.Vector3().crossVectors(down,dir).normalize();
+          const qw=new T.Quaternion(),qp=new T.Quaternion(),tmp=new T.Quaternion();
+          for(const item of fl.list){
+            const bone=item.bone,lag=item.hair?1:.8;
+            const wobble=item.ph===undefined?0:Math.sin(time*2+item.ph)*.04;
+            qw.setFromAxisAngle(axis,Math.min(.6,(ang*item.w*lag)+wobble));
+            bone.parent.updateWorldMatrix(true,false);
+            bone.parent.getWorldQuaternion(qp);
+            // local = parentWorld^-1 * qw * parentWorld * local
+            tmp.copy(qp).invert().multiply(qw).multiply(qp);
+            bone.quaternion.premultiply(tmp);
+          }
+        }
+      }
+    }
+    // Skirts without their own bones (the Siren's gown): the lower half of the mesh swings with the same spring, bending more toward the hem.
+    {
+      const pv=current.pivot;
+      if(pv.userData.skirtShader===undefined){
+        pv.userData.skirtShader=null;
+        if(!(pv.userData.flow?.list||[]).some(i=>!i.hair)){
+          const uni={uSway:{value:new T.Vector3()},uHip:{value:0},uRange:{value:1},uTime:{value:0}};
+          let any=false;
+          pv.traverse(o=>{
+            if(!o.isSkinnedMesh||!o.material)return;
+            o.geometry.computeBoundingBox();
+            const bb=o.geometry.boundingBox,h=bb.max.y-bb.min.y;
+            uni.uHip.value=bb.min.y+h*.52;uni.uRange.value=h*.52;
+            const mats=Array.isArray(o.material)?o.material:[o.material];
+            mats.forEach(m=>{
+              m.onBeforeCompile=sh=>{
+                Object.assign(sh.uniforms,uni);
+                sh.vertexShader=sh.vertexShader
+                  .replace('#include <common>','#include <common>\nuniform vec3 uSway;uniform float uHip;uniform float uRange;uniform float uTime;')
+                  .replace('#include <skinning_vertex>','#include <skinning_vertex>\n{float k=clamp((uHip-position.y)/uRange,0.,1.);k=k*k*(.4+.6*k);transformed+=uSway*k*(1.+.12*sin(uTime*2.4+position.y*9.+position.x*6.));}');
+              };
+              m.customProgramCacheKey=()=>'skirtsway';
+              m.needsUpdate=true;any=true;
+            });
+          });
+          if(any)pv.userData.skirtShader=uni;
+        }
+      }
+      const uni=pv.userData.skirtShader,fl=pv.userData.flow;
+      if(uni&&fl){
+        const q=new T.Quaternion();pv.getWorldQuaternion(q).invert();
+        const sc=new T.Vector3();pv.getWorldScale(sc);
+        const local=new T.Vector3(fl.x,0,fl.z).applyQuaternion(q);
+        // world units -> mesh units, then a fraction of the skirt length.
+        uni.uSway.value.copy(local).multiplyScalar(uni.uRange.value*.55*(reducedMotion?0:1));
+        uni.uTime.value=time;
+      }
+    }
     // Hip sway: on land the whole figure rolls and twists a little with each step, so the walk is less stiff.
     {
       const pv=current.pivot,walking=!inWater&&!reducedMotion&&moving&&(activeName==='Walk'||activeName==='Run')&&active;
