@@ -16,9 +16,8 @@ const secondBed = onPlaza(-3,8.3);
 const wardrobe = { x: -114.60, z: -1.93 };
 const kitchen = { x: -112, z: -2.25 };
 const nook = onPlaza(-16.8,5);
-// The Seaside Bell Cottage is the Homebase now: its front door faces south onto the meadow.
-const cottageDoor = { x: -92.8, z: -.9 };
-const cottageExit = { x: -92.8, z: .4 };
+const cottageDoor = onPlaza(-16.5,-1.72);
+const cottageExit = { x: cottageDoor.x, z: cottageDoor.z + 1.27 };
 // The Rosewood Boutique's front door (the shop faces the fountain) and its inside room.
 const boutiqueDoor = { x: -43.1, z: 9.0 };
 const boutiqueExit = { x: -41.8, z: 8.6 };
@@ -34,7 +33,7 @@ const farmIsland = {
   ellipse:{rx:11.2,rz:11.7}
 };
 // Joyce's Conch Shell Home sits at the back of the Homebase island. Offsets are metres from the island centre.
-const farmHome={x:farmWest+2.5,z:4.2-7.6,height:3.6,radius:2.6,yaw:0};
+const farmHome={x:farmWest+2.5,z:4.2-7.6,scale:3.4,radius:2.9,yaw:0};
 const outdoorBounds={left:farmWest-17,back:-52,front:62,right:24};
 const onFarmIsland=({x,z})=>{
   const {left,right,back,front}=farmIsland.bounds;
