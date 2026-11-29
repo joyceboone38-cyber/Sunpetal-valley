@@ -105,7 +105,7 @@ export function buildSeabed(scene) {
       g.setIndex(idx);g.computeVertexNormals();
       for(let i=0;i<g.attributes.normal.count;i++)g.attributes.normal.setXYZ(i,0,1,0);
       const mat=new T.MeshStandardMaterial({color:tex?new T.Color(.62,.6,.58):hex(color),map:tex||null,roughness:.95,polygonOffset:true,polygonOffsetFactor:offset,polygonOffsetUnits:offset,side:T.DoubleSide});
-      if(tex){mat.displacementMap=hm;mat.displacementScale=.08;mat.displacementBias=-.015;mat.bumpMap=hm;mat.bumpScale=3;}
+      if(tex){mat.displacementMap=hm;const soft=tex!==cobble;mat.displacementScale=soft?.02:.08;mat.displacementBias=soft?-.005:-.015;mat.bumpMap=hm;mat.bumpScale=soft?1.2:3;}
       const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh);
     };
     mk('#6f6240',.02,.6,-2);   // tan verge
