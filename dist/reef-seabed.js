@@ -489,16 +489,19 @@ export function buildSeabed(scene) {
   }
   // The NPC homes: Joyce's Cottage Home Lot on every empty village lot, door and gate turned to the lane.
   async function placeHomes(){
+    const files=['home-green-leaf','home-pink-mushroom','home-purple-flower'];
     try{
-      const {scene:src}=await loadReefModel('./environment/props/cottage-home-lot.glb');
-      const k=2.45; // door about as tall as the Siren, so the 3.7 m lot is about 9 m
-      homeLots.forEach(lot=>{
-        const model=src.clone(true);model.scale.setScalar(k);
+      const srcs=await Promise.all(files.map(f=>loadReefModel('./environment/props/'+f+'.glb').then(m=>m.scene)));
+      const order=[0,1,2,1,2,0]; // spread the three so neighbours differ
+      homeLots.forEach((lot,i)=>{
+        const model=srcs[order[i%6]].clone(true);
+        const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),ctr=box.getCenter(new T.Vector3());
+        const k=5.1/Math.max(size.x,size.z,1e-6); // about 5 m wide so the door is a little taller than the Siren
+        model.scale.setScalar(k);model.position.set(-ctr.x*k,-box.min.y*k+.02,-ctr.z*k);
         const holder=new T.Group();holder.add(model);holder.position.set(lot.x,.04,lot.z);holder.rotation.y=lot.yaw;
-        const gate=model.getObjectByName('Wooden_Gate');if(gate)gate.rotation.y=-1.6;
         state.props.push(animateProps(model));group.add(holder);
       });
-    }catch(e){/* homes are optional */}
+    }catch(e){console.warn('homes',e);}
   }
   // Moves a spot outwards until it is clear of boardwalks, so a tree never grows through the planks.
   const clear=(x,z,gap)=>{
@@ -611,7 +614,6 @@ export function buildSeabed(scene) {
     [[-8,6,-6,.8],[10,-3,-9,.65],[-3,-12,8,.9],[6,18,5,.75]].forEach(([x,z,r,sp],i)=>
       placeProp('cloud-jelly.glb',{x,z,height:1.3,y:9+i*1.2,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
     placeClouds(46);
-    placeHomes();
   }
 
   // The meadow itself is cheap and also lies round the Homebase, so it is built at once; the rest waits until she leaves.
@@ -642,7 +644,7 @@ export function buildSeabed(scene) {
   const load=()=>{
     if(state.loaded)return;
     state.loaded=true;
-    loadGround();buildPaths();buildBridge();buildPond();if(!CLEAR_TOWN_MODELS){buildLanterns();buildFountain();buildScatter();buildProps();buildTown();buildKit();}buildTiles();
+    loadGround();buildPaths();buildBridge();buildPond();placeHomes();if(!CLEAR_TOWN_MODELS){buildLanterns();buildFountain();buildScatter();buildProps();buildTown();buildKit();}buildTiles();
   };
 
   const tmpM=new T.Matrix4(),tmpQ=new T.Quaternion(),tmpE=new T.Euler(),tmpP=new T.Vector3(),tmpS=new T.Vector3();
