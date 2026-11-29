@@ -11,7 +11,7 @@ export function createReefRenderer(canvas, {quality='high',simpleGraphics=false}
   let width=1,height=1;
   renderer.setPixelRatio(pixelRatio);
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.11+.10*glam;
+  renderer.toneMappingExposure = .92+.08*glam;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -72,13 +72,15 @@ export function createReefRenderer(canvas, {quality='high',simpleGraphics=false}
     `
   });
   const grade = new T.ShaderMaterial({
-    uniforms:{sceneColor:{value:source.texture},glowMap:{value:highlights.texture},glowStep:{value:new T.Vector2()}},
+    uniforms:{sceneColor:{value:source.texture},glowMap:{value:highlights.texture},glowStep:{value:new T.Vector2()},texel:{value:new T.Vector2()}},
     vertexShader, depthTest:false, depthWrite:false,
     fragmentShader:`
       uniform sampler2D sceneColor;
       uniform sampler2D glowMap;
       uniform vec2 glowStep;
+      uniform vec2 texel;
       varying vec2 vUv;
+      float lum(vec2 o){return dot(texture2D(sceneColor,vUv+o*texel).rgb,vec3(.2126,.7152,.0722));}
       void main(){
         vec3 color=texture2D(sceneColor,vUv).rgb;
         vec3 bloom=texture2D(glowMap,vUv).rgb*.20;
@@ -93,8 +95,17 @@ export function createReefRenderer(canvas, {quality='high',simpleGraphics=false}
         color=max(vec3(0.),mix(vec3(luma),color,saturation));
         color*=mix(vec3(1.0),mix(vec3(.93,.98,1.08),vec3(1.06,.90,1.14),${glam.toFixed(3)}),shadows);
         color+=bloom*${(.095+.12*glam).toFixed(3)}*mix(vec3(1.),vec3(1.12,.80,1.18),${glam.toFixed(3)});
+        // Storybook shader: a warm golden-hour split tone, a soft painted ink line along strong edges, and a gentle dreamy haze.
+        float l2=dot(color,vec3(.2126,.7152,.0722));
+        color*=mix(vec3(1.0,.93,.86),vec3(1.07,1.0,.90),smoothstep(.1,.9,l2));
+        color=mix(color,color*vec3(1.06,.97,.92)+vec3(.012,.004,.0),.5);
+        float gx=lum(vec2(-1.,-1.))+2.*lum(vec2(-1.,0.))+lum(vec2(-1.,1.))-lum(vec2(1.,-1.))-2.*lum(vec2(1.,0.))-lum(vec2(1.,1.));
+        float gy=lum(vec2(-1.,-1.))+2.*lum(vec2(0.,-1.))+lum(vec2(1.,-1.))-lum(vec2(-1.,1.))-2.*lum(vec2(0.,1.))-lum(vec2(1.,1.));
+        float ink=smoothstep(.55,1.4,length(vec2(gx,gy)));
+        color=mix(color,color*vec3(.52,.40,.46),ink*.25);
+        color+=bloom*.05*vec3(1.,.82,.62);
         vec2 edge=(vUv-.5)*2.;
-        color*=1.-.09*smoothstep(.48,1.85,dot(edge,edge));
+        color*=1.-.14*smoothstep(.42,1.85,dot(edge,edge));
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -116,6 +127,7 @@ export function createReefRenderer(canvas, {quality='high',simpleGraphics=false}
       highlights.setSize(Math.max(1,Math.ceil(w/4)),Math.max(1,Math.ceil(h/4)));
       brightPass.uniforms.pixel.value.set(1/w,1/h);
       grade.uniforms.glowStep.value.set(2.3/highlights.width,2.3/highlights.height);
+      grade.uniforms.texel.value.set(1/w,1/h);
   }
   return {
     supportsHDR,
