@@ -100,10 +100,10 @@ export function createReefRenderer(canvas, {quality='high',simpleGraphics=false}
         vec3 soft=color;
         for(int i=0;i<8;i++){
           float a=float(i)*.785398;
-          soft+=texture2D(sceneColor,vUv+vec2(cos(a),sin(a))*texel*(1.6+far*6.5)).rgb;
+          soft+=texture2D(sceneColor,vUv+vec2(cos(a),sin(a))*texel*(1.0+far*3.0)).rgb;
         }
         soft/=9.;
-        color=mix(color,soft,.3+far*.6);
+        color=mix(color,soft,.12+far*.34);
         float l2=dot(color,vec3(.2126,.7152,.0722));
         color*=mix(vec3(1.0,.93,.86),vec3(1.07,1.0,.90),smoothstep(.1,.9,l2));
         color=mix(color,color*vec3(1.06,.97,.92)+vec3(.012,.004,.0),.5);
