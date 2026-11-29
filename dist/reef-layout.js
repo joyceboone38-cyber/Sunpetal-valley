@@ -16,7 +16,13 @@ const secondBed = onPlaza(-3,8.3);
 const wardrobe = { x: -114.60, z: -1.93 };
 const kitchen = { x: -112, z: -2.25 };
 const nook = onPlaza(-16.8,5);
-const cottageDoor = onPlaza(-16.5,-1.72);
+// The Seaside Bell Cottage is the Homebase now: its front door faces south onto the meadow.
+const cottageDoor = { x: -92.8, z: -.9 };
+const cottageExit = { x: -92.8, z: .4 };
+// The Rosewood Boutique's front door (the shop faces the fountain) and its inside room.
+const boutiqueDoor = { x: -43.1, z: 9.0 };
+const boutiqueExit = { x: -41.8, z: 8.6 };
+const boutiqueRoom = { x: -112, z: 40, arrival:{x:-112,z:42.45}, bounds:{left:-115.4,right:-108.6,back:38.72,front:42.85} };
 const farmDock = {x:-79.5,z:4.2}; // where the bridge path meets the Homebase
 const farmWest = -95; // the Homebase sits well away from the plaza, reached by the long bridge path
 // The Pearl Reef Sanctuary: one Meshy island, scaled by `scale`. Model coordinates times the
@@ -28,7 +34,7 @@ const farmIsland = {
   ellipse:{rx:11.2,rz:11.7}
 };
 // Joyce's Conch Shell Home sits at the back of the Homebase island. Offsets are metres from the island centre.
-const farmHome={x:farmWest+2.5,z:4.2-7.6,scale:3.4,radius:2.9,yaw:0};
+const farmHome={x:farmWest+2.5,z:4.2-7.6,height:3.6,radius:2.6,yaw:0};
 const outdoorBounds={left:farmWest-17,back:-52,front:62,right:24};
 const onFarmIsland=({x,z})=>{
   const {left,right,back,front}=farmIsland.bounds;
@@ -60,6 +66,6 @@ const displaySpots = [
 const homeVisible = false;
 
 export const reefLayout = {
-  farm, farmHome, cottage, cottageLanding, cottageDoor, farmDock, farmIsland, outdoorBounds, onFarmIsland, cottageRoom, fieldPlots,
+  farm, farmHome, cottage, cottageLanding, cottageDoor, cottageExit, boutiqueDoor, boutiqueExit, boutiqueRoom, farmDock, farmIsland, outdoorBounds, onFarmIsland, cottageRoom, fieldPlots,
   homeVisible, floorAt, onPlazaFloor, jelly, shelf, moonlacePearl, station, grotto, glass, secondBed, wardrobe, kitchen, nook, displaySpots, travelLandings
 };

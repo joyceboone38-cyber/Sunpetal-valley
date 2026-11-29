@@ -96,12 +96,18 @@ export function buildFarmIsland(scene,layout,materials){
   // The Conch Shell Home: painted vertex colours, no texture. Its base is the rock garden around the door.
   if(layout.farmHome){
     const fh=layout.farmHome;
-    loadReefModel('./environment/conch-shell-home.glb').then(({scene:home})=>{
-      home.name='Conch Shell Home';
-      home.scale.setScalar(fh.scale);
+    // Joyce's Seaside Bell Cottage is the Homebase now, scaled to the Siren like every other building.
+    loadReefModel('./environment/props/seaside-bell-cottage.glb').then(({scene:model})=>{
+      const home=new T.Group();home.name='Seaside Bell Cottage';
+      const part=model.clone(true);
+      const box=new T.Box3().setFromObject(part),size=box.getSize(new T.Vector3());
+      const k=(fh.height||3.6)/Math.max(size.y,1e-6);
+      part.scale.setScalar(k);
+      part.position.set(-(box.min.x+box.max.x)/2*k,-box.min.y*k,-(box.min.z+box.max.z)/2*k);
+      home.add(part);
       home.rotation.y=fh.yaw||0;
-      home.position.set(fh.x-farmIsland.x,groundY+.9*fh.scale-.12,fh.z-farmIsland.z);
-      home.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=true;if(object.material){object.material.color?.setScalar(.8);object.material.envMapIntensity=.45;object.material.roughness=.5;}}});
+      home.position.set(fh.x-farmIsland.x,groundY,fh.z-farmIsland.z);
+      home.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=true;if(object.material){object.material=object.material.clone();object.material.color?.multiplyScalar(.8);}}});
       group.add(home);
     }).catch(()=>{});
   }

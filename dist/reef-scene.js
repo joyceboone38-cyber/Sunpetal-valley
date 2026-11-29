@@ -1,3 +1,4 @@
+import { buildBoutiqueRoom } from './reef-boutique-room.js';
 import * as T from './vendor/three.module.min.js';
 import { createReefRenderer } from './reef-renderer.js';
 import { buildOpalCottage } from './opal-cottage.js';
@@ -1187,8 +1188,10 @@ export function createReef(canvas, places) {
     buoys.push(holder);
   }
   const cottageArea=buildCottageRoom(scene,places,materials,kitchen,wardrobe);
+  const boutiqueArea=buildBoutiqueRoom(scene,places,materials);
   const furniture=createFurniture(cottageArea);
   halo(scene,places.cottageDoor.x,.18,places.cottageDoor.z,.55,haloMaterials.amber);
+  halo(scene,places.boutiqueDoor.x,.18,places.boutiqueDoor.z,.55,haloMaterials.amber);
   const staticArt=typeof document==='undefined'?null:createStaticReefAssets();
   // The old Homebase had its own coral and kelp scatter; the plaza brings its own.
   artFallbacks.coral.home.length=0;
@@ -1260,8 +1263,10 @@ export function createReef(canvas, places) {
     const inCottage=space==='cottage';
     if(inCottage!==(lastSpace==='cottage')||lastSpace===undefined&&space==='farm'){
       farmArea.group.visible=!inCottage;
+      plaza.group.visible=!inCottage; // inside a building the town is hidden so the room sits on open water
       crossing.visible=false;
-      cottageArea.visible=inCottage;
+      cottageArea.visible=inCottage&&player.room!=='boutique';
+      boutiqueArea.visible=inCottage&&player.room==='boutique';
       focus.set(player.x,.7,player.z-1.8);
       resetCamera();
       yaw=pitch=0;
@@ -1342,7 +1347,7 @@ export function createReef(canvas, places) {
         T.MathUtils.lerp(aim.z,farmZ,farmFraming));
     }
     if(inCottage){
-      const position=places.cottageRoom;
+      const position=player.room==='boutique'?places.boutiqueRoom:places.cottageRoom;
       const x=T.MathUtils.lerp(position.x,player.x,.28);
       camera.position.set(x,4.4*tight,position.z+6.8*tight);
       aim.set(x,.85,position.z-.58);

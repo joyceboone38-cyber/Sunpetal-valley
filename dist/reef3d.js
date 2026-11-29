@@ -23,7 +23,9 @@ const storageKey = 'sunpetal-3d-progress-v1';
 const decorKey = 'sunpetal-fountain-spot';
 
 const { farm, jelly, shelf, station, grotto, glass, secondBed, displaySpots, travelLandings,
-  farmIsland, outdoorBounds, onFarmIsland, cottageRoom, cottageDoor, farmDock, kitchen, wardrobe } = reefLayout;
+  farmIsland, outdoorBounds, onFarmIsland, cottageRoom, cottageDoor, cottageExit, boutiqueRoom, boutiqueDoor, boutiqueExit, farmDock, kitchen, wardrobe } = reefLayout;
+const inBoutique=()=>player.space==='cottage'&&player.room==='boutique';
+const roomBounds=()=>player.space!=='cottage'?outdoorBounds:inBoutique()?boutiqueRoom.bounds:cottageRoom.bounds;
 const quests = [
   { ...jelly, name: 'Meet Luma', text: 'Swim to the jellyfish in the channel.', action: 'Meet Luma' },
   { ...jelly, name: 'Ride the current', text: 'Let Luma guide you to Moonlace Reef.', action: 'Ride current' },
@@ -71,7 +73,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let target, pendingAction, pendingVisit, current, cooking, boostUntil = 0, last = 0, selectedDisplay = -1;
 let frameRequest,firstFrame,hasStarted=false;
 // The game opens at Joyce's Homebase and farm. The town loads once she leaves it.
-let openFarmOnStart=!window.location||!['plaza','cottage'].includes(new URLSearchParams(window.location.search).get('area'));
+let openFarmOnStart=!window.location||!['plaza','cottage','boutique'].includes(new URLSearchParams(window.location.search).get('area'));
 const life=connectLife({
   state:lifeState,getView:()=>view,layout:reefLayout,player,
   onOpen(){keys.clear();stick.reset();player.vx=player.vz=0;},
@@ -83,7 +85,7 @@ const life=connectLife({
   },
   walkTo,openFarm,cookingPoint,startCooking,wardrobePoint,
   startDecorating:id=>{
-    if(player.space==='cottage')decor.enter(id);
+    if(player.space==='cottage'&&!inBoutique())decor.enter(id);
     else goToCottagePoint(cottageRoom.arrival,()=>decor.enter(id));
   },
   goToKitchen:onArrival=>goToCottagePoint(cookingPoint,onArrival),
@@ -119,14 +121,19 @@ function updateCooking(now){
   finish();
 }
 
-function changeSpace(space,arrival,heading){
-  Object.assign(player,arrival,{space,heading,vx:0,vz:0});
+function changeSpace(space,arrival,heading,room){
+  Object.assign(player,arrival,{space,heading,vx:0,vz:0,room:space==='cottage'?room:undefined});
   keys.clear();
   target=pendingAction=pendingVisit=undefined;
 }
 
 function leaveCottage(){
-  changeSpace('outdoor',{x:cottageDoor.x,z:cottageDoor.z+1.27},0);
+  if(inBoutique())changeSpace('outdoor',{x:boutiqueExit.x,z:boutiqueExit.z},1.87);
+  else changeSpace('outdoor',{x:cottageExit.x,z:cottageExit.z},0);
+}
+function openBoutique(onArrival){
+  changeSpace('cottage',boutiqueRoom.arrival,Math.PI,'boutique');
+  onArrival?.();
 }
 
 function walkTo(point,onArrival){
@@ -148,6 +155,7 @@ function openCottage(onArrival){
 }
 
 function goToCottagePoint(point,onArrival){
+  if(inBoutique())leaveCottage();
   const approach=()=>walkTo(point,onArrival);
   if(player.space==='cottage')approach();
   else walkTo(cottageDoor,()=>openCottage(approach));
@@ -160,14 +168,17 @@ function mirrorNearby(){
 
 function nearbyAreaAction(now=Date.now()){
   if(current)return;
+  if((player.space==='farm'||player.space==='outdoor')&&distance(player,cottageDoor)<2.35)return {label:'Enter cottage',run:openCottage};
   if(player.space==='farm'){
     return life.lumaTending(now)
       ? {label:'Luma watering…',disabled:true}
       : {label:'Ask Luma',run:life.askLuma};
   }
+  if(inBoutique())return {label:'Browse the Boutique',run:()=>life.show('Boutique')};
   if(player.space==='cottage')return {label:'Decorate',run:()=>decor.enter('')};
   if(player.space!=='outdoor')return;
   if(distance(player,cottageDoor)<2.35)return {label:'Enter cottage',run:openCottage};
+  if(distance(player,boutiqueDoor)<2.6)return {label:'Enter Boutique',run:openBoutique};
   if(distance(player,farmDock)<2.05)return {label:'Swim to Farm Island',run:openFarm};
 }
 
@@ -254,6 +265,7 @@ function interact() {
     if(target?.farmBed===undefined)life.farmAction();
     return;
   }
+  if(inBoutique()){life.show('Boutique');return;}
   if(player.space==='cottage'){
     if(mirrorNearby())life.visitWardrobe();
     else goToCottagePoint(cookingPoint,()=>life.show('Kitchen'));
@@ -342,7 +354,7 @@ function move(now, dt) {
   const response = 1-Math.exp(-dt*(distance(player,farm)<2.8 ? 15 : x || z ? 9 : 6));
   player.vx += (x/magnitude*speed-player.vx)*response;
   player.vz += (z/magnitude*speed-player.vz)*response;
-  const bounds=player.space==='cottage'?cottageRoom.bounds:outdoorBounds;
+  const bounds=roomBounds();
   player.x = clamp(player.x+player.vx*dt,bounds.left,bounds.right);
   player.z = clamp(player.z+player.vz*dt,bounds.back,bounds.front);
   if(player.space==='outdoor')for(const solid of seabedSolidsWorld){
@@ -378,6 +390,7 @@ function frame(now) {
   const label = current ? 'Riding current…' : pendingAction ? 'Swimming to marker…'
     : bedTarget!==undefined ? 'Swimming to bed…'
     : plotAction ? plotAction.label
+    : inBoutique() ? 'Browse the Boutique'
     : player.space==='cottage' ? mirrorNearby()?'Open wardrobe':'Cook at stove'
     : quest ? (distance(player,quest)<=1.5 ? quest.action : 'Go to quest marker') : 'Quest complete';
   if (action.textContent !== label) action.textContent = label;
@@ -387,14 +400,14 @@ function frame(now) {
   farmAccess.hidden=player.space==='farm';
   farmAccess.disabled=Boolean(current);
   document.querySelector('#life-open').disabled=Boolean(current);
-  const travelLabel = player.space==='cottage'?'Leave cottage':player.space==='farm'?'Return to the Plaza'
+  const travelLabel = inBoutique()?'Leave Boutique':player.space==='cottage'?'Leave cottage':player.space==='farm'?'Return to the Plaza'
     :current?'Traveling…':player.x<4.5?'Travel to Moonlace':'Return to Sunpetal';
   if (travelButton.textContent !== travelLabel) travelButton.textContent = travelLabel;
   const here=nearbyAreaAction(wallTime);
   areaAction.hidden=!here;
   areaAction.disabled=Boolean(here?.disabled);
   if(here&&areaAction.textContent!==here.label)areaAction.textContent=here.label;
-  const region = player.space==='farm'?'Pearl Reef Sanctuary':player.space==='cottage'?'Sunpetal Cottage'
+  const region = player.space==='farm'?'Pearl Reef Sanctuary':inBoutique()?'Rosewood Boutique':player.space==='cottage'?'Sunpetal Cottage'
     :player.x < 4 ? 'Sunpetal Plaza' : player.x > 8 ? (player.z < -3.3 ? 'Glassfin Grotto' : 'Moonlace Reef') : 'Luma’s Current';
   if (location.textContent !== region) location.textContent = region;
   document.body.dataset.questStep = String(step);
@@ -430,7 +443,7 @@ function selectWorldPoint(event){
     life.useBed(farmBed);
     return;
   }
-  if(player.space==='cottage'){
+  if(player.space==='cottage'&&!inBoutique()){
     if(view.hitsWardrobe?.(event.clientX,event.clientY)){life.visitWardrobe();return;}
     if(view.hitsKitchen?.(event.clientX,event.clientY)){goToCottagePoint(cookingPoint,()=>life.show('Kitchen'));return;}
   }
@@ -440,14 +453,15 @@ function selectWorldPoint(event){
   }
   const point = view.pick(event.clientX,event.clientY);
   if (!point) return;
-  if(player.space==='cottage'&&distance(point,kitchen)<1.05){goToCottagePoint(cookingPoint,()=>life.show('Kitchen'));return;}
-  if(player.space==='outdoor'&&distance(point,cottageDoor)<.78){walkTo(cottageDoor,openCottage);return;}
+  if(player.space==='cottage'&&!inBoutique()&&distance(point,kitchen)<1.05){goToCottagePoint(cookingPoint,()=>life.show('Kitchen'));return;}
+  if((player.space==='outdoor'||player.space==='farm')&&distance(point,cottageDoor)<1.1){walkTo(cottageDoor,openCottage);return;}
+  if(player.space==='outdoor'&&distance(point,boutiqueDoor)<1.3){walkTo(boutiqueDoor,openBoutique);return;}
   if(player.space==='outdoor'&&distance(point,farmDock)<.82){walkTo(farmDock,openFarm);return;}
   if (player.space==='outdoor'&&step === quests.length) {
     const nearest = displaySpots.findIndex(spot => distance(spot,point) < 1.2 && spot !== displaySpots[display]);
     if (nearest >= 0) { chooseSpot(nearest); return; }
   }
-  const bounds=player.space==='cottage'?cottageRoom.bounds:outdoorBounds;
+  const bounds=roomBounds();
   target = { x:clamp(point.x,bounds.left,bounds.right),z:clamp(point.z,bounds.back,bounds.front) };
   pendingAction = undefined;
   pendingVisit = undefined;
@@ -589,6 +603,7 @@ export function startReef({safeMode=false}={}) {
   }
   if(new URLSearchParams(window.location.search).get('area')==='plaza')changeSpace('outdoor',reefLayout.travelLandings.home,.9);
   if(new URLSearchParams(window.location.search).get('area')==='cottage')changeSpace('cottage',cottageRoom.arrival,Math.PI);
+  if(new URLSearchParams(window.location.search).get('area')==='boutique')changeSpace('cottage',boutiqueRoom.arrival,Math.PI,'boutique');
   bindCanvas(canvas);
   updateQuest();
   firstFrame=true;
