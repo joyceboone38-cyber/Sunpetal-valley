@@ -206,11 +206,13 @@ export function createField(parent,plots,origin,options={}) {
     const src=model.clone(true);
     const box=new T.Box3().setFromObject(src),size=box.getSize(new T.Vector3());
     const k=(half*2*.98)/Math.max(size.x,size.z,1e-6);
+    // The patch is sunk into the ground so its mounds sit low, and the seedlings and holes rise from the top of the furrows.
+    const hh=size.y*k*1.05,sink=hh*.42,rise=top-.03-sink+hh*.62;
     tiles.forEach(tile=>{
       const holder=new T.Group();
       const part=src.clone(true);
       part.scale.set(k,k*1.05,k);
-      part.position.set(-(box.min.x+box.max.x)/2*k,top-.03-box.min.y*k*1.05,-(box.min.z+box.max.z)/2*k);
+      part.position.set(-(box.min.x+box.max.x)/2*k,top-.03-sink-box.min.y*k*1.05,-(box.min.z+box.max.z)/2*k);
       holder.add(part);
       holder.rotation.y=(Math.round(Math.random()*3))*pi/2;
       part.traverse(o=>{
@@ -225,6 +227,7 @@ export function createField(parent,plots,origin,options={}) {
         o.material.customProgramCacheKey=()=>'soilnosprout';
         tile.soilMesh=o;
       });
+      tile.plant.position.y=rise;tile.hole.position.y=rise-.02;if(tile.ripeGlow)tile.ripeGlow.position.y=rise+.02;
       tile.root.children.filter(c=>c.userData.oldSoil).forEach(c=>{c.visible=false;});
       tile.root.add(holder);
     });
