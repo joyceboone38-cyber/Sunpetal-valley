@@ -82,7 +82,7 @@ export function buildSeabed(scene) {
         dense.forEach(({sm,i},di)=>{
           const w=(path.w+widen)/2+noise(sm.x*1.3,sm.z*1.3)*.28;
           const nx=Math.cos(sm.heading),nz=-Math.sin(sm.heading);
-          const run=(i*.5)/(path.w*1.45);
+          const run=(i*.5)/(path.w*1.0);
           for(let c=0;c<=cols;c++){const f=1-2*c/cols;pos.push(sm.x+nx*w*f,lift,sm.z+nz*w*f);uv.push(c/cols,run);}
           if(di>0&&!seabedPads.some(pd=>Math.hypot(sm.x-pd.x,sm.z-pd.z)<pd.r*.97)&&!(Math.hypot((sm.x-lagoon.x)/(lagoon.rx+.8),(sm.z-lagoon.z)/(lagoon.rz+.8))<1))for(let c=0;c<cols;c++){const a=base+(di-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
         });
@@ -92,7 +92,7 @@ export function buildSeabed(scene) {
         pos.push(pad.x,lift,pad.z);uv.push(.5,.5);
         for(let ring=1;ring<=rings;ring++)for(let k=0;k<=seg;k++){
           const a=k/seg*Math.PI*2,r=(pad.r+widen/2+noise(pad.x+Math.cos(a)*9,pad.z+Math.sin(a)*9)*.3)*ring/rings;
-          pos.push(pad.x+Math.cos(a)*r,lift,pad.z+Math.sin(a)*r);uv.push(.5+Math.cos(a)*r/1.6,.5+Math.sin(a)*r/5);
+          pos.push(pad.x+Math.cos(a)*r,lift,pad.z+Math.sin(a)*r);uv.push(.5+Math.cos(a)*r/1.1,.5+Math.sin(a)*r/3.4);
         }
         for(let k=0;k<seg;k++)idx.push(base,base+k+2,base+k+1);
         for(let ring=1;ring<rings;ring++)for(let k=0;k<seg;k++){
@@ -105,7 +105,7 @@ export function buildSeabed(scene) {
       g.setIndex(idx);g.computeVertexNormals();
       for(let i=0;i<g.attributes.normal.count;i++)g.attributes.normal.setXYZ(i,0,1,0);
       const mat=new T.MeshStandardMaterial({color:tex?new T.Color(.62,.6,.58):hex(color),map:tex||null,roughness:.95,polygonOffset:true,polygonOffsetFactor:offset,polygonOffsetUnits:offset,side:T.DoubleSide});
-      if(tex){mat.displacementMap=heightMap;mat.displacementScale=.1;mat.displacementBias=-.015;mat.bumpMap=heightMap;mat.bumpScale=3;}
+      if(tex){mat.displacementMap=heightMap;mat.displacementScale=.08;mat.displacementBias=-.015;mat.bumpMap=heightMap;mat.bumpScale=3;}
       const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh);
     };
     mk('#6f6240',.02,.6,-2);   // tan verge
@@ -353,7 +353,7 @@ export function buildSeabed(scene) {
   }
 
   function buildFountain(){
-    const f=new T.Group();f.name='Shell Fountain';f.position.set(0,deckHeight+.17,0);
+    const f=new T.Group();f.name='Shell Fountain';f.position.set(0,deckHeight+.14,0);f.scale.setScalar(.8);
     const pearl=new T.MeshStandardMaterial({color:hex('#fdeaf3'),roughness:.35});
     const lilac=new T.MeshStandardMaterial({color:hex('#c9b0f0'),roughness:.45});
     const wall=new T.Mesh(new T.LatheGeometry([[4.1,0],[4.7,0],[4.85,.45],[4.7,.95],[4.25,1.0],[4.1,.7],[4.1,0]].map(([r,y])=>new T.Vector2(r,y)),64),pearl);
@@ -490,7 +490,7 @@ export function buildSeabed(scene) {
   // Joyce's buildings, one on each pad, with their doors turned to the fountain.
   function buildTown(){
     const face=(x,z)=>Math.atan2(-x,-z);
-    const town=[['rosewood-boutique.glb',-26,8,7.6],['hearthforge-cottage.glb',-6,-25,7.6],['cozy-inn.glb',21,-14,7],['garden-cottage-store.glb',31,7,7.6],['starflag-manor.glb',15,29,8.6],['whimsical-cottage.glb',-33,-33,7.2],['timber-cottage.glb',33,-33,7.4]];
+    const town=[['rosewood-boutique.glb',-26,8,5.6],['hearthforge-cottage.glb',-6,-25,5.6],['cozy-inn.glb',21,-14,5.2],['garden-cottage-store.glb',31,7,5.6],['starflag-manor.glb',15,29,6.4],['whimsical-cottage.glb',-33,-33,5.3],['timber-cottage.glb',33,-33,5.5]];
     town.forEach(([file,x,z,h])=>placeProp(file,{x,z,height:h,yaw:face(x,z),dim:BUILDING_DIM}));
   }
   const BUILDING_DIM=.8;
@@ -525,8 +525,8 @@ export function buildSeabed(scene) {
       for(let i=0;i<7;i++){const s2=spot(14,60,4.5);if(s2)put('bush',s2[0],s2[1],1.5+rng()*.7,rng()*6);}
       for(let i=0;i<5;i++){const s2=spot(20,65,5);if(s2)put('small_rocks',s2[0],s2[1],1+rng()*.6,rng()*6);}
       // Benches round the fountain, facing it, and two signposts.
-      [145,236,300].forEach(deg=>{const a=deg*Math.PI/180,x=Math.cos(a)*8.4,z=Math.sin(a)*8.4;put('bench',x,z,1.5,Math.atan2(-x,-z));});
-      put('signpost',3.4,37,2.6,Math.PI);put('signpost',-33.5,11,2.6,-1.2);
+      [145,236,300].forEach(deg=>{const a=deg*Math.PI/180,x=Math.cos(a)*8.4,z=Math.sin(a)*8.4;put('bench',x,z,.9,Math.atan2(-x,-z));});
+      put('signpost',3.4,37,1.8,Math.PI);put('signpost',-33.5,11,1.8,-1.2);
     }catch(e){/* the kit is optional */}
   }
 
@@ -582,9 +582,9 @@ export function buildSeabed(scene) {
     const crystals=[[-5,40],[5,40],[-4.5,30],[4.5,30],[-4.5,20],[4.5,20],[-13,-1],[13,-1],[-8,-14],[8,-12]];
     crystals.forEach(([x,z],i)=>{const [cx,cz]=clear(x,z,4.2);placeProp('crystal-cluster.glb',{x:cx,z:cz,height:2.1,yaw:i*.7});});
     // Joyce's coral archway marks the town entrance; reef lanterns stand round the plaza between the paths.
-    placeProp('coral-archway.glb',{x:0,z:44,height:6.4,yaw:0});
-    [33,73,130,214,289,345].forEach((deg,i)=>{const a=deg*Math.PI/180;placeProp('reef-lantern.glb',{x:Math.cos(a)*9.4,z:Math.sin(a)*9.4,height:3.6,yaw:-a+Math.PI/2});});
-    placeProp('shipwreck.glb',{x:-40,z:32,height:8,yaw:.7});
+    placeProp('coral-archway.glb',{x:0,z:44,height:4.8,yaw:0});
+    [33,73,130,214,289,345].forEach((deg,i)=>{const a=deg*Math.PI/180;placeProp('reef-lantern.glb',{x:Math.cos(a)*9.4,z:Math.sin(a)*9.4,height:2.5,yaw:-a+Math.PI/2});});
+    placeProp('shipwreck.glb',{x:-40,z:32,height:6,yaw:.7});
     [[-8,6,-6,.8],[10,-3,-9,.65],[-3,-12,8,.9],[6,18,5,.75]].forEach(([x,z,r,sp],i)=>
       placeProp('cloud-jelly.glb',{x,z,height:1.3,y:9+i*1.2,yaw:i,drift:{r:r,speed:sp*.07,phase:i*1.6,bob:.5}}));
     placeClouds(46);

@@ -1223,7 +1223,8 @@ export function createReef(canvas, places) {
   const aim=new T.Vector3(),offset=new T.Vector3();
   const cookingAim=new T.Vector3(),cookingCamera=new T.Vector3();
   const wrapAngle=angle=>T.MathUtils.euclideanModulo(angle+Math.PI,tau)-Math.PI;
-  let yaw=0,pitch=0,zoom=1,targetYaw=0,targetPitch=0,targetZoom=1;
+  const outdoorZoom=.66; // the avatar is the fixed size reference, so the outdoor camera sits closer
+  let yaw=0,pitch=0,zoom=outdoorZoom,targetYaw=0,targetPitch=0,targetZoom=outdoorZoom;
   function rotateCamera(horizontal,vertical=0){
     targetYaw=lastSpace==='cottage'?T.MathUtils.clamp(targetYaw+horizontal,-.94,.94):wrapAngle(targetYaw+horizontal);
     targetPitch=T.MathUtils.clamp(targetPitch+vertical,-.46,.55);
@@ -1233,7 +1234,7 @@ export function createReef(canvas, places) {
   }
   function resetCamera(){
     targetYaw=targetPitch=0;
-    targetZoom=1;
+    targetZoom=lastSpace==='cottage'?1:outdoorZoom;
   }
   function setQuality(value){
     if(quality===value) return;
@@ -1264,7 +1265,7 @@ export function createReef(canvas, places) {
       focus.set(player.x,.7,player.z-1.8);
       resetCamera();
       yaw=pitch=0;
-      zoom=1;
+      zoom=targetZoom=inCottage?1:outdoorZoom;
       fitting=false;
       fittingBlend=0;
       cookingBlend=0;

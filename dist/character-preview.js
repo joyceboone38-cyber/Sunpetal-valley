@@ -8,6 +8,7 @@ import { makeReefGaits } from './character-gait.js';
 import { prepareCharacterExpression } from './character-expression.js';
 
 const models = [
+  ['Pearl-Potion-Siren', 'Pearl Potion Siren'],
   ['Sea-Fairy', 'Sea Fairy']
 ];
 const canvas = document.querySelector('#preview');

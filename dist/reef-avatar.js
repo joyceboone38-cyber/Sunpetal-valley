@@ -7,6 +7,7 @@ import { buildMoonlaceCharm } from './reef-keepsake.js';
 import { createSwimMotion } from './reef-motion.js';
 
 export const outfits = [
+  {id:'Pearl-Potion-Siren',name:'Pearl Potion Siren'},
   {id:'Sea-Fairy',name:'Sea Fairy'}
 ];
 
@@ -43,7 +44,7 @@ async function prepareOutfit(id) {
   model.position.set(-center.x,-bounds.min.y,-center.z);
   const pivot=new T.Group();
   pivot.add(model);
-  const head=model.getObjectByName('Head');
+  const head=model.getObjectByName('Head')??model.getObjectByName('head');
   const headY=head?head.getWorldPosition(new T.Vector3()).y+height*.035:undefined;
   const eyeLine=(expression.eyeHeight??headY??bounds.min.y+height*.86)-bounds.min.y;
   // Scale by the wearer's eye line, so hats and wings do not resize their body.
@@ -51,7 +52,11 @@ async function prepareOutfit(id) {
   pivot.scale.setScalar(factor);
   prepareCharacterFinish(pivot)(true);
   // The model's own Idle, Walk and Run win over the generated gaits.
+  // Rigs with their own Swim and no leg bones for the generated swim: use the model's Swim as the channel swim.
+  const own=animations.find(clip=>clip.name==='Swim');
   const clips=new Map(gaits.concat(animations,swim).map(clip=>[clip.name,clip]));
+  if(own){const channel=own.clone();channel.name='Channel Swim';clips.set('Channel Swim',channel);}
+  if(!clips.has('Run')&&clips.has('Walk')){const run=clips.get('Walk').clone();run.name='Run';clips.set('Run',run);}
   if(cooking)clips.set(cooking.name,cooking);
   else if(clips.has('Spell Cast')){
     // No generated cooking clip for this rig: stir with the model's own casting motion.
@@ -61,7 +66,7 @@ async function prepareOutfit(id) {
   }
   return {
     pivot,clips,expression,height:height*factor,mixer:new T.AnimationMixer(pivot),
-    wrist:model.getObjectByName('HandL')??model.getObjectByName('Hand.L')
+    wrist:model.getObjectByName('HandL')??model.getObjectByName('Hand.L')??model.getObjectByName('hand.L')
   };
 }
 
@@ -115,7 +120,7 @@ export function createAvatar(scene) {
     if(clip!==activeName){
       const next=current.mixer.clipAction(current.clips.get(clip));
       if(active) active.fadeOut(.24);
-      const rate=clip==='Walk'?1.28:clip==='Cooking'&&reducedMotion?0:1;
+      const rate=clip==='Walk'?1.28:clip==='Run'&&!current.hasOwnRun?1.7:clip==='Cooking'&&reducedMotion?0:1;
       next.reset().setEffectiveWeight(1).setEffectiveTimeScale(rate).play();
       if(active) next.fadeIn(.24);
       active=next;

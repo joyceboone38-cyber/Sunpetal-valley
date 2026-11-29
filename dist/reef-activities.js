@@ -20,7 +20,7 @@ const recipes=[
 ];
 const tabs=['Wardrobe','Garden','Market','Boutique','Home','Kitchen','Explore','Workshop'];
 // Prices in shells. The first outfit is free, and any look you already wear stays yours.
-const outfitPrices={'Sea-Fairy':0};
+const outfitPrices={'Pearl-Potion-Siren':0,'Sea-Fairy':0};
 const shellCap=999999999;
 const starterShells=40;
 const starterSeeds={moonlace:6,starkelp:4};
@@ -72,11 +72,12 @@ export function loadLife() {
     pantry:Object.fromEntries(crops.map(crop=>[crop.id,0])),seeds:{...starterSeeds},seedPick:'',
     packed:{moonlaceTea:0,tideglowStew:0},plots:reefLayout.fieldPlots.map(()=>null),discovered:[],meal:null,
     style:{pearlFound:false,charmMade:false,charmEquipped:false},
-    shells:starterShells,owned:{outfits:[outfits[0].id]},home:[],stash:{}};
+    shells:starterShells,owned:{outfits:outfits.map(o=>o.id)},home:[],stash:{},sirenDefault:true};
   try{
     const saved=JSON.parse(localStorage.getItem(storageKey));
     if(saved&&typeof saved==='object'){
       if(outfits.some(outfit=>outfit.id===saved.outfit)) start.outfit=saved.outfit;
+      if(!saved.sirenDefault) start.outfit='Pearl-Potion-Siren'; // the Pearl Potion Siren is the player now
       if(saved.quality==='low'||saved.quality==='high') start.quality=saved.quality;
       for(const {id} of crops){
         if(wholeNumber(saved.pantry?.[id])) start.pantry[id]=saved.pantry[id];
