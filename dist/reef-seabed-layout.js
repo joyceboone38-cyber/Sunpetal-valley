@@ -97,7 +97,7 @@ export const seabedWorld=id=>{
 // Set to false to bring back the old town models and their collision.
 export const CLEAR_TOWN_MODELS=true;
 export const seabedSolids=[
-  ...homeLots.map(l=>({id:'house-'+l.id,x:l.x,z:l.z,r:2.5})),
+  ...homeLots.map(l=>({id:'house-'+l.id,x:l.x-Math.sin(l.yaw)*1.2,z:l.z-Math.cos(l.yaw)*1.2,r:2.3})),
   ...(CLEAR_TOWN_MODELS?[]:[{id:'fountain',x:0,z:0,r:3.6},
   {id:'boutique',x:-26,z:8,r:3.3},{id:'crafting',x:-6,z:-25,r:3.4},{id:'kitchen',x:21,z:-14,r:3},
   {id:'potion',x:31,z:7,r:3.9},{id:'townhall',x:15,z:29,r:2.9},{id:'homeL',x:-33,z:-33,r:3.3},{id:'homeR',x:33,z:-33,r:3.1}])

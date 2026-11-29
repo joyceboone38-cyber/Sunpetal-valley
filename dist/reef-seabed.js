@@ -490,15 +490,50 @@ export function buildSeabed(scene) {
   // The NPC homes: Joyce's Cottage Home Lot on every empty village lot, door and gate turned to the lane.
   async function placeHomes(){
     const files=['home-green-leaf','home-pink-mushroom','home-purple-flower'];
+    // Each lot is Joyce's Cottage Home Lot (fence, gate, path, bench, veggie bed, trees) with its own cottage set in and its own colours.
+    const looks=[
+      {fence:null,tree:{blossom:0,garden:0},accent:null},
+      {fence:'#f3ede4',tree:{blossom:-125,garden:-165,garden2:true},accent:null},
+      {fence:'#b9e9d6',tree:{blossom:100,garden:100},accent:null}
+    ];
+    const hueShift=(mat,deg)=>{
+      const m=mat.clone();m.userData.noShare=true;
+      const r=deg*Math.PI/180,c=Math.cos(r),sn=Math.sin(r);
+      m.onBeforeCompile=sh=>{
+        sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+          { float gr=diffuseColor.g-max(diffuseColor.r,diffuseColor.b)*.92;
+            if(gr>.015){
+              float k=clamp(gr*6.,0.,1.);
+              mat3 R=mat3(vec3(${(.299+.701*c+.168*sn).toFixed(4)},${(.587-.587*c+.33*sn).toFixed(4)},${(.114-.114*c-.497*sn).toFixed(4)}),vec3(${(.299-.299*c-.328*sn).toFixed(4)},${(.587+.413*c+.035*sn).toFixed(4)},${(.114-.114*c+.292*sn).toFixed(4)}),vec3(${(.299-.3*c+1.25*sn).toFixed(4)},${(.587-.588*c-1.05*sn).toFixed(4)},${(.114+.886*c-.203*sn).toFixed(4)}));
+              diffuseColor.rgb=mix(diffuseColor.rgb,clamp(R*diffuseColor.rgb,0.,1.),k);
+            } }`);
+      };
+      return m;
+    };
     try{
-      const srcs=await Promise.all(files.map(f=>loadReefModel('./environment/props/'+f+'.glb').then(m=>m.scene)));
-      const order=[0,1,2,1,2,0]; // spread the three so neighbours differ
+      const lotSrc=(await loadReefModel('./environment/props/cottage-home-lot.glb')).scene;
+      const houses=await Promise.all(files.map(f=>loadReefModel('./environment/props/'+f+'.glb').then(m=>m.scene)));
+      const order=[0,1,2,1,2,0];
       homeLots.forEach((lot,i)=>{
-        const model=srcs[order[i%6]].clone(true);
-        const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),ctr=box.getCenter(new T.Vector3());
-        const k=5.1/Math.max(size.x,size.z,1e-6); // about 5 m wide so the door is a little taller than the Siren
-        model.scale.setScalar(k);model.position.set(-ctr.x*k,-box.min.y*k+.02,-ctr.z*k);
-        const holder=new T.Group();holder.add(model);holder.position.set(lot.x,.04,lot.z);holder.rotation.y=lot.yaw;
+        const v=order[i%6],look=looks[v];
+        const model=lotSrc.clone(true);
+        model.traverse(o=>{
+          if(o.name==='Cottage')o.visible=false;
+          if(!o.isMesh)return;
+          let n=o,tag='';while(n&&!tag){if(/^(Fence_|Gate|Blossom_Tree|Garden_Tree|Wooden_Gate)/.test(n.name))tag=n.name;n=n.parent;}
+          if(!tag)return;
+          if(/Fence_|Gate/.test(tag)&&look.fence){const m=o.material.clone();m.map=null;m.color.set(look.fence);o.material=m;}
+          else if(/Blossom_Tree/.test(tag)&&look.tree.blossom)o.material=hueShift(o.material,look.tree.blossom);
+          else if(/Garden_Tree/.test(tag)&&look.tree.garden)o.material=hueShift(o.material,look.tree.garden);
+        });
+        const k=2.45;model.scale.setScalar(k);
+        const house=houses[v].clone(true);
+        const hb=new T.Box3().setFromObject(house),hs=hb.getSize(new T.Vector3()),hc=hb.getCenter(new T.Vector3());
+        const hk=1.78/Math.max(hs.x,hs.z,1e-6);
+        house.scale.setScalar(hk);house.position.set(-hc.x*hk,-hb.min.y*hk+.02,-.5-hc.z*hk);
+        model.add(house);
+        const holder=new T.Group();holder.add(model);holder.position.set(lot.x,.23,lot.z);holder.rotation.y=lot.yaw;
+        const gate=model.getObjectByName('Wooden_Gate')||model.getObjectByName('Gate');if(gate)gate.rotation.y=-1.6;
         state.props.push(animateProps(model));group.add(holder);
       });
     }catch(e){console.warn('homes',e);}
