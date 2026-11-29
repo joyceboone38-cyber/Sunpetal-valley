@@ -1324,7 +1324,7 @@ export function createReef(canvas, places) {
     const targetFraming=reduceMotion?0:Math.max(middle,current?.88:0);
     channelFraming+=(targetFraming-channelFraming)*smoothing*.65;
     // Outdoors the camera locks on her: no look-ahead and no framing offsets, so she stays in the middle of the screen.
-    const lock=space==='outdoor'?1:0,free=1-lock;
+    const lock=space==='outdoor'||space==='farm'?1:0,free=1-lock;
     const focusSmooth=1-Math.exp(-dt*(reduceMotion?16:lock?20:5));
     focus.x+=(player.x+free*(lookAhead-homeFraming*.9)-focus.x)*focusSmooth;
     focus.z+=(player.z-free*(1.8+homeFraming*1.65-player.vz*.18+channelFraming*1.65)-focus.z)*focusSmooth;
@@ -1336,12 +1336,12 @@ export function createReef(canvas, places) {
     aim.set(focus.x,.55+homeFraming*.36+channelFraming*.21+floorFollow,focus.z);
     if(farmFraming>0){
       const position=places.farmIsland;
-      const farmX=T.MathUtils.lerp(position.x-5.6,focus.x,camera.aspect<.9?.4:.55);
-      const farmZ=T.MathUtils.lerp(position.z,focus.z,.75);
+      const farmX=focus.x;
+      const farmZ=focus.z;
       camera.position.set(
         T.MathUtils.lerp(camera.position.x,farmX,farmFraming),
-        T.MathUtils.lerp(camera.position.y,15.5*tight,farmFraming),
-        T.MathUtils.lerp(camera.position.z,farmZ+19.5*tight,farmFraming)
+        T.MathUtils.lerp(camera.position.y,9.2*tight,farmFraming),
+        T.MathUtils.lerp(camera.position.z,farmZ+13.4*tight,farmFraming)
       );
       aim.set(T.MathUtils.lerp(aim.x,farmX,farmFraming),T.MathUtils.lerp(aim.y,.44,farmFraming),
         T.MathUtils.lerp(aim.z,farmZ,farmFraming));
@@ -1420,7 +1420,8 @@ export function createReef(canvas, places) {
     if(retireFrame===20||retireFrame===240||retireFrame===900||(space!=='farm'&&!oldPlazaRetired)){oldPlazaRetired=true;retireOldPlaza();}
     if(space!=='farm'){plaza.ensureLoaded();startSeaLife();} // the town and its sea life load once she leaves her Homebase
     const overPlaza=player.x>=plazaLeft-1&&player.x<24;
-    const inWater=space==='outdoor'&&(overPlaza?!places.onPlazaFloor(player.x,player.z):player.x<plazaLeft-1||player.x<7.4||Boolean(current))||Boolean(current);
+    // The town is a walkable meadow: she only swims over the lagoon, the pond, the open sea beyond it, or on Luma's current.
+    const inWater=space==='outdoor'&&!places.onPlazaFloor(player.x,player.z)||Boolean(current);
     if(current||cooking||Math.hypot(player.vx,player.vz)>.34) fitting=false;
     fittingBlend+=((fitting?1:0)-fittingBlend)*(1-Math.exp(-dt*(reduceMotion?18:5.6)));
     if(avatar){

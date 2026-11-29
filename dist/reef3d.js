@@ -359,7 +359,7 @@ function move(now, dt) {
   player.z = clamp(player.z+player.vz*dt,bounds.back,bounds.front);
   if(player.space==='outdoor')for(const solid of seabedSolidsWorld){
     const dx=player.x-solid.x,dz=player.z-solid.z,d=Math.hypot(dx,dz);
-    if(d<solid.r){const k=solid.r/(d||.001);player.x=solid.x+dx*k;player.z=solid.z+dz*k;}
+    if(d<solid.r){const k=solid.r/(d||.001);player.x=solid.x+dx*k;player.z=solid.z+dz*k;const nx=dx/(d||.001),nz=dz/(d||.001),into=player.vx*nx+player.vz*nz;if(into<0){player.vx-=into*nx;player.vz-=into*nz;}}
   }
   if(player.space!=='cottage'&&reefLayout.farmHome){
     // The home is solid: slide around it instead of walking through.
