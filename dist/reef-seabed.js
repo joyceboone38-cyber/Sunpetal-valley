@@ -82,9 +82,9 @@ export function buildSeabed(scene) {
         dense.forEach(({sm,i},di)=>{
           const w=(path.w+widen)/2+noise(sm.x*1.3,sm.z*1.3)*.28;
           const nx=Math.cos(sm.heading),nz=-Math.sin(sm.heading);
-          const run=(i*.5)/(path.w*3.125);
+          const run=(i*.5)/(path.w*1.45);
           for(let c=0;c<=cols;c++){const f=1-2*c/cols;pos.push(sm.x+nx*w*f,lift,sm.z+nz*w*f);uv.push(c/cols,run);}
-          if(di>0&&!(Math.hypot((sm.x-lagoon.x)/(lagoon.rx+.8),(sm.z-lagoon.z)/(lagoon.rz+.8))<1))for(let c=0;c<cols;c++){const a=base+(di-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
+          if(di>0&&!seabedPads.some(pd=>Math.hypot(sm.x-pd.x,sm.z-pd.z)<pd.r*.97)&&!(Math.hypot((sm.x-lagoon.x)/(lagoon.rx+.8),(sm.z-lagoon.z)/(lagoon.rz+.8))<1))for(let c=0;c<cols;c++){const a=base+(di-1)*rowLen+c,b=a+rowLen;idx.push(a,a+1,b,a+1,b+1,b);}
         });
       }
       for(const pad of seabedPads){
@@ -92,7 +92,7 @@ export function buildSeabed(scene) {
         pos.push(pad.x,lift,pad.z);uv.push(.5,.5);
         for(let ring=1;ring<=rings;ring++)for(let k=0;k<=seg;k++){
           const a=k/seg*Math.PI*2,r=(pad.r+widen/2+noise(pad.x+Math.cos(a)*9,pad.z+Math.sin(a)*9)*.3)*ring/rings;
-          pos.push(pad.x+Math.cos(a)*r,lift,pad.z+Math.sin(a)*r);uv.push(.5+Math.cos(a)*r/3.4,.5+Math.sin(a)*r/10.6);
+          pos.push(pad.x+Math.cos(a)*r,lift,pad.z+Math.sin(a)*r);uv.push(.5+Math.cos(a)*r/1.6,.5+Math.sin(a)*r/5);
         }
         for(let k=0;k<seg;k++)idx.push(base,base+k+2,base+k+1);
         for(let ring=1;ring<rings;ring++)for(let k=0;k<seg;k++){
@@ -105,10 +105,10 @@ export function buildSeabed(scene) {
       g.setIndex(idx);g.computeVertexNormals();
       for(let i=0;i<g.attributes.normal.count;i++)g.attributes.normal.setXYZ(i,0,1,0);
       const mat=new T.MeshStandardMaterial({color:tex?new T.Color(.62,.6,.58):hex(color),map:tex||null,roughness:.95,polygonOffset:true,polygonOffsetFactor:offset,polygonOffsetUnits:offset,side:T.DoubleSide});
-      if(tex){mat.displacementMap=heightMap;mat.displacementScale=.17;mat.displacementBias=-.02;mat.bumpMap=heightMap;mat.bumpScale=3;}
+      if(tex){mat.displacementMap=heightMap;mat.displacementScale=.1;mat.displacementBias=-.015;mat.bumpMap=heightMap;mat.bumpScale=3;}
       const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh);
     };
-    mk('#6b5230',.02,1.1,-2);   // tan verge
+    mk('#6f6240',.02,.6,-2);   // tan verge
     mk('#9c8656',.045,0,-5,cobble);     // sand
   }
 
@@ -353,7 +353,7 @@ export function buildSeabed(scene) {
   }
 
   function buildFountain(){
-    const f=new T.Group();f.name='Shell Fountain';f.position.set(0,deckHeight-.02,0);
+    const f=new T.Group();f.name='Shell Fountain';f.position.set(0,deckHeight+.17,0);
     const pearl=new T.MeshStandardMaterial({color:hex('#fdeaf3'),roughness:.35});
     const lilac=new T.MeshStandardMaterial({color:hex('#c9b0f0'),roughness:.45});
     const wall=new T.Mesh(new T.LatheGeometry([[4.1,0],[4.7,0],[4.85,.45],[4.7,.95],[4.25,1.0],[4.1,.7],[4.1,0]].map(([r,y])=>new T.Vector2(r,y)),64),pearl);
