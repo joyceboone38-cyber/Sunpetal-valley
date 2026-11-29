@@ -79,7 +79,7 @@ export function createAvatar(scene) {
   const wristPoint=new T.Vector3();
   const motion=createSwimMotion();
   let charm;
-  let request=0,current,active,activeName,clock=0,lastTime=0,tilt=0,effort=0,loading=true;
+  let request=0,current,active,activeName,clock=0,lastTime=0,tilt=0,effort=0,loading=true,sway=0,swayPhase=0;
 
   async function equip(id) {
     if(!outfits.some(outfit=>outfit.id===id)) return false;
@@ -130,6 +130,19 @@ export function createAvatar(scene) {
     const rate=Math.max(dt,Math.min(.085,time-lastTime));
     lastTime=time;
     current.mixer.update(rate);
+    // Hip sway: on land the whole figure rolls and twists a little with each step, so the walk is less stiff.
+    {
+      const pv=current.pivot,walking=!inWater&&!reducedMotion&&moving&&(activeName==='Walk'||activeName==='Run')&&active;
+      if(!pv.userData.swayBase)pv.userData.swayBase={x:pv.position.x,ry:pv.rotation.y,rz:pv.rotation.z};
+      const base=pv.userData.swayBase;
+      sway=T.MathUtils.lerp(sway,walking?1:0,1-Math.exp(-dt*7));
+      if(walking){const dur=active.getClip().duration||1;swayPhase=active.time/dur*Math.PI*2;}
+      const run=activeName==='Run'?1.35:1;
+      const s1=Math.sin(swayPhase+.4),amp=sway*run;
+      pv.rotation.y=base.ry+s1*.11*amp;
+      pv.rotation.z=base.rz+s1*.05*amp;
+      pv.position.x=base.x+s1*.035*amp;
+    }
     // Slower return when she stops, so she glides out of the swim instead of snapping upright.
     tilt=T.MathUtils.lerp(tilt,inWater&&moving?.92:0,1-Math.exp(-dt*(moving?5.4:2.7)));
     effort=T.MathUtils.lerp(effort,Math.min(1,speed/7),1-Math.exp(-dt*4));
