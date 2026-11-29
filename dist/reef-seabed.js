@@ -204,13 +204,13 @@ export function buildSeabed(scene) {
   async function placePondTile(){
     try{
       const {scene:tile}=await loadReefModel('./environment/props/pond-tile.glb');
-      const box=new T.Box3().setFromObject(tile),size=box.getSize(new T.Vector3()),k=10/size.x;
+      const box=new T.Box3().setFromObject(tile),size=box.getSize(new T.Vector3()),k=7/size.x;
       const part=tile.clone(true);
       part.traverse(o=>{if(o.isMesh&&o.material){o.material=o.material.clone();o.material.color?.multiplyScalar(.62);}});
       state.props.push(animateProps(part,{glow:.4}));
       part.position.set(-(box.min.x+box.max.x)/2,0,-(box.min.z+box.max.z)/2);
       const holder=new T.Group(),inner=new T.Group();inner.add(part);inner.scale.setScalar(k);holder.add(inner);
-      holder.position.set(pond.x,.1-.3*k,pond.z);group.add(holder);return true;
+      holder.position.set(pond.x,-.12-.3*k,pond.z);group.add(holder);return true;
     }catch(e){return false;}
   }
   function buildPond(){
