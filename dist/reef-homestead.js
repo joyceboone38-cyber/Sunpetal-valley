@@ -70,7 +70,7 @@ function cropInstances(parent,kind,materials){
 
 // Model-space height of the plot tops in the Pearl Reef Sanctuary (measured from the file).
 const sanctuaryPlotTop=.1186;
-const plotScale=.62;
+const plotScale=.36;
 
 export function buildFarmIsland(scene,layout,materials){
   const {farmIsland,fieldPlots}=layout;
@@ -78,7 +78,7 @@ export function buildFarmIsland(scene,layout,materials){
   group.name='Pearl Reef Sanctuary (farm)';
   group.position.set(farmIsland.x,0,farmIsland.z);
   scene.add(group);
-  const field=createField(group,fieldPlots,farmIsland,{overlay:true,scale:plotScale});
+  const field=createField(group,fieldPlots,farmIsland,{overlay:false,scale:plotScale*farmIsland.scale/16});
   const groundY=.074; // where the plot tops sit in the game world
   const state={life:null,viewHeight:800,time:0,loaded:false};
 
@@ -93,29 +93,20 @@ export function buildFarmIsland(scene,layout,materials){
   fallback.visible=false;
   group.add(fallback);
 
-  loadReefModel('./environment/pearl-reef-sanctuary.glb').then(async({scene:model})=>{
-    model.name='Pearl Reef Sanctuary';
-    model.scale.setScalar(farmIsland.scale);
-    model.position.y=groundY-sanctuaryPlotTop*farmIsland.scale;
-    model.traverse(object=>{if(object.isMesh)object.receiveShadow=true;});
-    group.add(model);
-    state.loaded=true;
-    try{
-      const {animateMeshyIsland}=await import('./reef-sanctuary-motion.js');
-      state.life=animateMeshyIsland(model,{float:false});
-      state.life.setViewHeight(state.viewHeight);
-      // Keep the original pearly pink, lilac and teal: a slight saturation lift and a soft glow.
-      model.traverse(object=>{
-        if(!object.isMesh||!object.material?.color)return;
-        const hsl={};
-        object.material.color.getHSL(hsl);
-        object.material.color.setHSL(hsl.h,Math.min(1,hsl.s*1.15),hsl.l*.94);
-        object.material.envMapIntensity=.75;
-      });
-    }catch(error){
-      // The island still shows without its motion.
-    }
-  }).catch(()=>{fallback.visible=true;});
+  // The Conch Shell Home: painted vertex colours, no texture. Its base is the rock garden around the door.
+  if(layout.farmHome){
+    const fh=layout.farmHome;
+    loadReefModel('./environment/conch-shell-home.glb').then(({scene:home})=>{
+      home.name='Conch Shell Home';
+      home.scale.setScalar(fh.scale);
+      home.rotation.y=fh.yaw||0;
+      home.position.set(fh.x-farmIsland.x,groundY+.9*fh.scale-.12,fh.z-farmIsland.z);
+      home.traverse(object=>{if(object.isMesh){object.castShadow=false;object.receiveShadow=true;if(object.material){object.material.color?.setScalar(.8);object.material.envMapIntensity=.45;object.material.roughness=.5;}}});
+      group.add(home);
+    }).catch(()=>{});
+  }
+  // The Homebase is just meadow: the Conch Shell Home and the plot beds sit straight on the grass (the town builds the meadow).
+  state.loaded=true;
 
   return {group,
     update(tilesNow){field.update(tilesNow);},

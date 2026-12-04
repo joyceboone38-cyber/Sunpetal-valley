@@ -1,3 +1,4 @@
+import { buildBoutiqueRoom } from './reef-boutique-room.js';
 import * as T from './vendor/three.module.min.js';
 import { createReefRenderer } from './reef-renderer.js';
 import { buildOpalCottage } from './opal-cottage.js';
@@ -11,6 +12,10 @@ import { buildMoonlacePearl } from './reef-keepsake.js';
 import { createStaticReefAssets, hasReefModel } from './reef-model-loader.js';
 import { createRegionalArt } from './reef-region-art.js';
 import { buildFarmIsland,buildCottageRoom } from './reef-homestead.js';
+import { buildSeabed as buildPlaza } from './reef-seabed.js';
+import { plazaLeft } from './reef-plaza-floor.js';
+import { createUnderwaterEnvironment } from './underwater-environment.js';
+import { loadSeaLife } from './sea-life.js';
 import { createFurniture } from './reef-furniture.js'; // [sunpetal-shop]
 import { createJuice } from './reef-juice.js';
 import { createProps } from './reef-props.js';
@@ -53,12 +58,19 @@ export function createReef(canvas, places) {
   let quality=places.quality??'high';
   const renderer = places.rendererOverride ?? createReefRenderer(canvas,{quality,simpleGraphics:places.simpleGraphics});
   const scene = new T.Scene();
+  // The old Homebase island and its scenery were replaced by the Underwater Plaza. That code
+  // still runs so Moonlace Reef keeps its exact random layout; what it builds for the old town
+  // is dropped from the scene right away.
+  const dropOldTown=from=>{
+    for(const object of scene.children.slice(from))scene.remove(object);
+  };
   const artFallbacks={coral:{home:[],reef:[]},kelp:{home:[],reef:[]},geodes:[],glowlogs:[],caves:[],arches:[],rocks:[]};
   const nearWater=new T.Color('#1b4a6b').lerp(new T.Color('#2b8fb8'),glam),deepWater=new T.Color('#252250').lerp(new T.Color('#4b2c86'),glam);
   scene.background=nearWater.clone();
   scene.fog=new T.Fog(nearWater,11,41);
+  const skyFog=new T.Color('#e8cfb4');
   if(renderer.supportsHDR!==false) scene.environment=makeUnderwaterProbe();
-  scene.environmentIntensity=.80+.2*glam;
+  scene.environmentIntensity=.55+.15*glam;
   const materials=makeReefMaterials();
   const camera = new T.PerspectiveCamera(44,1,.1,115);
   const focus = new T.Vector3(-7,.7,2);
@@ -71,9 +83,9 @@ export function createReef(canvas, places) {
   const pink = glow('#ff80dc');
   const cyan = glow('#70edff');
   const rockMats = ['#354869','#464971','#405e74','#423a65','#315267'].map(materials.limestone);
-  const skylight=new T.HemisphereLight(new T.Color('#c4f4fb').lerp(new T.Color('#ffdff6'),glam),new T.Color('#543a65').lerp(new T.Color('#8650b8'),glam),.69+.26*glam);
+  const skylight=new T.HemisphereLight(new T.Color('#ffe6cf').lerp(new T.Color('#ffd9c4'),glam),new T.Color('#6a4458').lerp(new T.Color('#8a5470'),glam),.52+.2*glam);
   scene.add(skylight);
-  const sun = new T.DirectionalLight('#edf9ff',2.78);
+  const sun = new T.DirectionalLight('#ffd9a3',2.15);
   sun.position.set(-12.5,30,-4.5);
   sun.castShadow=true;
   sun.shadow.mapSize.set(quality==='low'?1024:2048,quality==='low'?1024:2048);
@@ -83,11 +95,12 @@ export function createReef(canvas, places) {
   sun.shadow.bias=-.00025;
   sun.shadow.intensity=.81;
   scene.add(sun);
-  const fill = new T.DirectionalLight(new T.Color('#c6a1ff').lerp(new T.Color('#ff9fe3'),glam),.67+.5*glam);
+  const fill = new T.DirectionalLight(new T.Color('#ffb98f').lerp(new T.Color('#ff9fb8'),glam),.5+.35*glam);
   fill.position.set(12,6,6);
   scene.add(fill);
   const porchLight=new T.PointLight('#ffd1a5',15,9,2);
   porchLight.position.set(cottage.x+1.1,2.8,cottage.z+2.65);
+  porchLight.visible=Boolean(places.homeVisible);
   scene.add(porchLight);
   const grottoLight=new T.PointLight('#a49cfc',11.5,7,2);
   grottoLight.position.set(grotto.x+.50,1.9,grotto.z-.25);
@@ -238,7 +251,7 @@ export function createReef(canvas, places) {
         col+=vec3(.022,.092,.121)*caustic*visibility*(.25+.48*layers+.22*channel*reach);
         float shelves=min(abs(length((q-vec2(-12.,1.))/vec2(8.5,7.2))-1.),
           abs(length((q-vec2(13.,-2.))/vec2(7.3,6.))-1.));
-        shelves=min(shelves,abs(length((q-vec2(${places.farmIsland.x.toFixed(2)},${places.farmIsland.z.toFixed(2)}))/vec2(7.8,7.8))-1.));
+        shelves=min(shelves,abs(length((q-vec2(${places.farmIsland.x.toFixed(2)},${places.farmIsland.z.toFixed(2)}))/vec2(13.7,13.7))-1.));
         col*=mix(.56,1.,smoothstep(.02,.47,shelves));
         col=mix(vec3(.018,.065,.121),col,.28+.72*visibility);
         gl_FragColor=vec4(col,1.);
@@ -246,7 +259,7 @@ export function createReef(canvas, places) {
         #include <colorspace_fragment>
       }`
   });
-  const seabed = mesh(scene,new T.PlaneGeometry(240,240),sea,0,-3.8,0);
+  const seabed = mesh(scene,new T.PlaneGeometry(240,240),sea,0,-4.8,0);
   seabed.rotation.x=-Math.PI/2;
 
   const lightShaftMaterial=new T.ShaderMaterial({
@@ -334,11 +347,14 @@ export function createReef(canvas, places) {
     // Preserve the random sequence used by the other scene assets.
     for(let i=0;i<288;i++) random();
   }
+  const oldIsland=scene.children.length;
   island(-12,1,8.5,7.2,'#b38c8d',.24);
+  dropOldTown(oldIsland);
   island(13,-2,7.3,6.0,'#3b3e65',1.16);
 
   const tileMats=['#d4b296','#e0b7b0','#ccaaa5','#e3bda1','#c3a3b7'].map(c=>lightRipples(materials.limestone(c),.32));
   const mortar=material('#59475c',{roughness:1});
+  const oldPaving=scene.children.length;
   const paving = new T.Group();
   scene.add(paving);
   const landing = new T.Group();
@@ -393,6 +409,7 @@ export function createReef(canvas, places) {
     });
     tube(scene,mosaicInlay,arc,.012,18).receiveShadow=true;
   }
+  dropOldTown(oldPaving);
 
   const haloSize=64;
   const haloPixels=new Uint8Array(haloSize*haloSize*4);
@@ -431,6 +448,7 @@ export function createReef(canvas, places) {
 
   const home = buildOpalCottage();
   home.position.set(cottage.x,.13,cottage.z);
+  home.visible=places.homeVisible;
   scene.add(home);
 
   function gardenOutline(width,depth,curve){
@@ -482,6 +500,8 @@ export function createReef(canvas, places) {
     return bed;
   }
   const beds=[bed(farm.x,farm.z),bed(secondBed.x,secondBed.z)];
+  for(const spot of beds)spot.position.y=places.floorAt(spot.position.x,spot.position.z);
+  const stationFrom=scene.children.length;
   box(scene,wood,station.x,.43,station.z,1.32,.78,.76);
   box(scene,materials.nacre('#d7a3cf'),station.x,.88,station.z,1.52,.13,.91);
   rod(scene,gold,[station.x-.64,.12,station.z+.4],[station.x+.64,.12,station.z+.4],.025);
@@ -491,10 +511,15 @@ export function createReef(canvas, places) {
     orb(scene,gold,station.x+offset,.48,station.z+.425,.037,.033,.022,1);
   }
   orb(scene,cyan,station.x-.32,.99,station.z,.12,.11,.12,1);
+  for(const part of scene.children.slice(stationFrom)){
+    part.position.y+=places.floorAt(station.x,station.z);
+    part.visible=places.homeVisible;
+  }
   const {region:homeStations,wardrobe,kitchen}=buildHomeStations(scene,places,materials);
-  for(const [x,z] of [[-10.7,5.7],[-15.4,-.1],[9,-.1],[15.8,-.6]]) lamp(scene,x,.05,z,x>0?cyan:amber);
+  for(const [x,z] of [[9,-.1],[15.8,-.6]]) lamp(scene,x,.05,z,cyan);
 
   // Pearl-pink flower beds and shell lanterns echo the illustrated homebase.
+  const oldDetails=scene.children.length;
   const sunpetalDetails = new T.Group();
   sunpetalDetails.name = 'Sunpetal flower gardens and shells';
   scene.add(sunpetalDetails);
@@ -613,6 +638,7 @@ export function createReef(canvas, places) {
   const crafted=new T.Group();
   crafted.position.set(-10.75,0,3.10);scene.add(crafted);
   lamp(crafted,0,0,0,pink);
+  dropOldTown(oldDetails);
 
   const floraMats=['#ac3e91','#df5fb8','#9246b7','#469ce3','#40bda8','#cb775f'].map(c=>material(c,{flatShading:true}));
   const coralMaterial=materials.coral;
@@ -882,7 +908,7 @@ export function createReef(canvas, places) {
     return geometry;
   }
   for(const [x,z] of [[-19,-2],[-7,-3],[6,-4],[17,1],[19,-4],[-19,4.65],[-6.96,7.52],[9,-6.2]]) {
-    const keep=z!==4.65&&x!==-6.96;
+    const keep=x>0;
     const cluster=new T.Group();
     cluster.position.set(x,-.06,z);
     if(keep)scene.add(cluster);
@@ -951,6 +977,7 @@ export function createReef(canvas, places) {
   scene.add(pearlPickup.shell);
   const pearlHit=new T.Sphere(new T.Vector3(moonlacePearl.x,.24,moonlacePearl.z),.39);
   const flowers=new T.Group();scene.add(flowers);
+  flowers.position.y=places.floorAt(farm.x,farm.z);
   const bloomPetals=new T.InstancedMesh(petalGeometry,petalMats[0],42);
   const bloomPearls=new T.InstancedMesh(petalGeometry,pearl,7);
   const blooms=[bloomPetals,bloomPearls];
@@ -986,7 +1013,7 @@ export function createReef(canvas, places) {
   }
 
   const kelp=new T.Group();
-  scene.add(kelp);kelp.position.set(secondBed.x,.27,secondBed.z);
+  scene.add(kelp);kelp.position.set(secondBed.x,.27+places.floorAt(secondBed.x,secondBed.z),secondBed.z);
   const tips=[];
   for(let i=0;i<8;i++){
     const x=-.94+(i%4)*.59,z=-.36+Math.floor(i/4)*.66;
@@ -1035,7 +1062,7 @@ export function createReef(canvas, places) {
   const ripple=mesh(fountain,new T.TorusGeometry(1,.013,6,32),glow('#52bedb'),0,.839,0);
   ripple.rotation.x=Math.PI/2;
   const pads=displaySpots.map(spot=>{
-    const pad=mesh(scene,new T.TorusGeometry(.77,.027,7,28),cyan,spot.x,.075,spot.z);
+    const pad=mesh(scene,new T.TorusGeometry(.77,.027,7,28),cyan,spot.x,.075+places.floorAt(spot.x,spot.z),spot.z);
     pad.rotation.x=Math.PI/2;
     return pad;
   });
@@ -1045,9 +1072,9 @@ export function createReef(canvas, places) {
   currentRibbon.name='Luma current guide ribbons';
   scene.add(currentRibbon);
   const currentLines = [
-    [[-4.1,-.45,3.1],[-1.3,-.35,2.4],[3,-.32,2.6],[6.9,-.37,1.6],[8.8,-.38,.35]],
-    [[-3.5,-.52,3.5],[.2,-.44,3.1],[3.9,-.45,3.2],[7.3,-.45,2.1],[9,-.4,1]],
-    [[-3.7,-.61,2.7],[.4,-.55,1.8],[4.2,-.53,1.5],[7.2,-.53,.5],[9.2,-.5,-.1]]
+    [[2.6,.2,3.1],[4,.05,2.7],[5.3,-.15,2.3],[6.9,-.37,1.6],[8.8,-.38,.35]],
+    [[2.9,.15,3.5],[4.3,-.05,3.2],[5.8,-.3,2.8],[7.3,-.45,2.1],[9,-.4,1]],
+    [[2.4,.1,2.7],[3.9,-.1,2.1],[5.3,-.3,1.5],[7.2,-.53,.5],[9.2,-.5,-.1]]
   ];
   const currentMat=new T.ShaderMaterial({
     uniforms:{time:waterTime,travelGlow:{value:0}},
@@ -1102,8 +1129,37 @@ export function createReef(canvas, places) {
   const motes=Array.from({length:24},()=>mesh(scene,new T.OctahedronGeometry(.055),cyan));
   const reefLife=addReefLife(scene,haloTexture);
   const farmArea=buildFarmIsland(scene,places,materials,bed);
+  const plaza=buildPlaza(scene);
+  plaza.ensureGround();
+  // The world around the town: painted 360 degree backdrop, sunbeams, bubbles and sparkles.
+  const seaCenter=new T.Vector3(-20,0,2); // the middle of the seabed town
+  const underwater=createUnderwaterEnvironment(scene,{center:seaCenter,radius:34,floorY:-3,lights:false,ownFog:false,quality});
+  // Sea creatures (needs assets/sea-life/*.glb; the game runs fine without them).
+  // The old plaza (coral beds, Moonlace path, plots, courtyard bits) overlaps the new seabed town, so it is parked far below once.
+  let oldPlazaRetired=false;
+  const keepNames=new Set(['Luma','Pearl Reef Sanctuary (farm)','Farm Island crossing','Sunpetal effects']);
+  let retireFrame=0;
+  const retireOldPlaza=()=>{
+    const townBox=new T.Box3(new T.Vector3(-74,-20,-46),new T.Vector3(34,60,64));
+    const box=new T.Box3(),size=new T.Vector3();
+    for(const child of [...scene.children]){
+      if(child.isLight||child.isCamera||keepNames.has(child.name)||child===plaza.group||child===farmArea.group)continue;
+      if(child.name==='Sunpetal Seabed Town'||/sea life|underwater/i.test(child.name))continue;
+      box.setFromObject(child);
+      if(box.isEmpty())continue;
+      box.getSize(size);
+      if(size.x>85||size.z>85)continue;
+      if(box.intersectsBox(townBox)&&!(box.max.x<-44&&box.min.x>-72&&box.min.z>-12&&box.max.z<18))child.position.y-=1000;
+    }
+  };
+  let seaLife=null,seaRequested=false;
+  const startSeaLife=()=>{
+    if(seaRequested)return;
+    seaRequested=true;
+    loadSeaLife(scene,{center:seaCenter,radius:24,floorY:-2,basePath:'./assets/sea-life/',quality}).then(life=>{seaLife=life;}).catch(()=>{});
+  };
   const farmBedBoxes=places.fieldPlots.map(({x,z})=>new T.Box3(
-    new T.Vector3(x-.52,-.1,z-.52),new T.Vector3(x+.52,.6,z+.52)
+    new T.Vector3(x-.55,-.1,z-.55),new T.Vector3(x+.55,.9,z+.55)
   ));
   const farmBedGlow=mesh(farmArea.group,new T.TubeGeometry(new T.CatmullRomCurve3(
     gardenOutline(1.0,1.0,.2).getPoints(16).slice(0,-1).map(point=>new T.Vector3(point.x,0,point.y)),true
@@ -1111,7 +1167,7 @@ export function createReef(canvas, places) {
   farmBedGlow.visible=false;
   const crossing=new T.Group();
   crossing.name='Farm Island crossing';
-  scene.add(crossing);
+  scene.add(crossing);crossing.visible=false; // the town is no longer joined to the Homebase by a bridge
   const dock=places.farmDock;
   for(let index=0;index<8;index++){
     box(crossing,wood,dock.x-.23-index*.28,.058,dock.z,.25,.095,1.54);
@@ -1132,9 +1188,14 @@ export function createReef(canvas, places) {
     buoys.push(holder);
   }
   const cottageArea=buildCottageRoom(scene,places,materials,kitchen,wardrobe);
+  const boutiqueArea=buildBoutiqueRoom(scene,places,materials);
   const furniture=createFurniture(cottageArea);
   halo(scene,places.cottageDoor.x,.18,places.cottageDoor.z,.55,haloMaterials.amber);
+  halo(scene,places.boutiqueDoor.x,.18,places.boutiqueDoor.z,.55,haloMaterials.amber);
   const staticArt=typeof document==='undefined'?null:createStaticReefAssets();
+  // The old Homebase had its own coral and kelp scatter; the plaza brings its own.
+  artFallbacks.coral.home.length=0;
+  artFallbacks.kelp.home.length=0;
   const environment=staticArt?loadEnvironmentArt(scene,{home,wardrobe,kitchen,beds,crafted,landing},places,renderer,staticArt.load):null;
   const regionalArt=staticArt?createRegionalArt(scene,staticArt.load,waterTime,artFallbacks,renderer):null;
   let lastArea,lastSpace;
@@ -1159,23 +1220,24 @@ export function createReef(canvas, places) {
     });
   }
   let viewWidth=0,viewHeight=0;
-  let channelFraming=0;
+  let channelFraming=0,floorFollow=0;
   let lumaFollow=0;
   let fitting=false,fittingBlend=0,cookingBlend=0;
   const aim=new T.Vector3(),offset=new T.Vector3();
   const cookingAim=new T.Vector3(),cookingCamera=new T.Vector3();
   const wrapAngle=angle=>T.MathUtils.euclideanModulo(angle+Math.PI,tau)-Math.PI;
-  let yaw=0,pitch=0,zoom=1,targetYaw=0,targetPitch=0,targetZoom=1;
+  const outdoorZoom=.66; // the avatar is the fixed size reference, so the outdoor camera sits closer
+  let yaw=0,pitch=0,zoom=outdoorZoom,targetYaw=0,targetPitch=0,targetZoom=outdoorZoom;
   function rotateCamera(horizontal,vertical=0){
     targetYaw=lastSpace==='cottage'?T.MathUtils.clamp(targetYaw+horizontal,-.94,.94):wrapAngle(targetYaw+horizontal);
     targetPitch=T.MathUtils.clamp(targetPitch+vertical,-.46,.55);
   }
   function zoomCamera(factor){
-    targetZoom=T.MathUtils.clamp(targetZoom*factor,.24,1.8);
+    targetZoom=T.MathUtils.clamp(targetZoom*factor,lastSpace==='cottage'?.24:.07,1.8);
   }
   function resetCamera(){
     targetYaw=targetPitch=0;
-    targetZoom=1;
+    targetZoom=lastSpace==='cottage'?1:outdoorZoom;
   }
   function setQuality(value){
     if(quality===value) return;
@@ -1190,7 +1252,9 @@ export function createReef(canvas, places) {
     if(width!==viewWidth||height!==viewHeight){
       viewWidth=width;viewHeight=height;
       renderer.resize(width,height);
-      farmArea.setViewHeight?.(Math.round(height*Math.min(window.devicePixelRatio||1,2)));
+      const pixelHeight=Math.round(height*Math.min(window.devicePixelRatio||1,2));
+      farmArea.setViewHeight?.(pixelHeight);
+      plaza.setViewHeight(pixelHeight);
       camera.aspect=width/Math.max(1,height);camera.updateProjectionMatrix();
     }
     const t=reduceMotion?0:time;
@@ -1199,12 +1263,14 @@ export function createReef(canvas, places) {
     const inCottage=space==='cottage';
     if(inCottage!==(lastSpace==='cottage')||lastSpace===undefined&&space==='farm'){
       farmArea.group.visible=!inCottage;
-      crossing.visible=!inCottage;
-      cottageArea.visible=inCottage;
+      plaza.group.visible=!inCottage; // inside a building the town is hidden so the room sits on open water
+      crossing.visible=false;
+      cottageArea.visible=inCottage&&player.room!=='boutique';
+      boutiqueArea.visible=inCottage&&player.room==='boutique';
       focus.set(player.x,.7,player.z-1.8);
       resetCamera();
       yaw=pitch=0;
-      zoom=1;
+      zoom=targetZoom=inCottage?1:outdoorZoom;
       fitting=false;
       fittingBlend=0;
       cookingBlend=0;
@@ -1214,6 +1280,9 @@ export function createReef(canvas, places) {
     if(!inCottage){
       farmArea.update(crops,reduceMotion);
       farmArea.tick?.(dt,t);
+      plaza.tick(t,player.x,player.z);
+      underwater.update(t,camera,{domElement:canvas});
+      seaLife?.update(t,dt);
       farmBedBoxes.forEach((box,index)=>{box.max.y=(crops[index]?.s??0)>=2?.95:.5;});
     }
     const featuredBed=places.fieldPlots[farmBed];
@@ -1229,9 +1298,18 @@ export function createReef(canvas, places) {
       regionalArt?.ensure(area);
     }
     const depth=T.MathUtils.smoothstep(player.x,0,16);
-    const farmFraming=inCottage?0:T.MathUtils.smoothstep(-player.x,22,29);
+    const fi=places.farmIsland;
+    const farmFraming=inCottage?0:1-T.MathUtils.smoothstep(player.x,fi.x+9,fi.x+21);
     scene.fog.color.copy(nearWater).lerp(deepWater,depth*.82);
-    scene.fog.far=42-depth*6-farmFraming*5;
+    const townOpen=space==='outdoor'?T.MathUtils.smoothstep(player.x,-50,-40):0;
+    scene.fog.near=11+13*townOpen;
+    scene.fog.far=42-depth*6+farmFraming*30+30*townOpen;
+    // Sunny magic: in the town and on the Homebase the haze clears to a bright sky, the sea life stays.
+    const sunny=inCottage?0:1;
+    scene.fog.color.lerp(skyFog,sunny*.92);
+    scene.fog.near=T.MathUtils.lerp(scene.fog.near,45,sunny);
+    scene.fog.far=T.MathUtils.lerp(scene.fog.far,165,sunny);
+    underwater.setSunny?.(sunny);
     scene.background.copy(scene.fog.color);
     shafts.visible=quality!=='low';
     environment?.animate(t);
@@ -1245,25 +1323,31 @@ export function createReef(canvas, places) {
     const middle=1-T.MathUtils.smoothstep(Math.abs(player.x-1.5),2.5,11);
     const targetFraming=reduceMotion?0:Math.max(middle,current?.88:0);
     channelFraming+=(targetFraming-channelFraming)*smoothing*.65;
-    focus.x+=(player.x+lookAhead-homeFraming*.9-focus.x)*smoothing;
-    focus.z+=(player.z-1.8-homeFraming*1.65+player.vz*.18-channelFraming*1.65-focus.z)*smoothing;
+    // Outdoors the camera locks on her: no look-ahead and no framing offsets, so she stays in the middle of the screen.
+    const lock=space==='outdoor'||space==='farm'?1:0,free=1-lock;
+    const focusSmooth=1-Math.exp(-dt*(reduceMotion?16:lock?20:5));
+    focus.x+=(player.x+free*(lookAhead-homeFraming*.9)-focus.x)*focusSmooth;
+    focus.z+=(player.z-free*(1.8+homeFraming*1.65-player.vz*.18+channelFraming*1.65)-focus.z)*focusSmooth;
+    // Swimmer and camera ride the plaza's floors, bridges and stairs.
+    const floorNow=space==='outdoor'?places.floorAt(player.x,player.z):0;
+    floorFollow+=(floorNow-floorFollow)*(1-Math.exp(-dt*(reduceMotion?16:6)));
     const tight=camera.aspect<.9?1.27:1;
-    camera.position.set(focus.x,(8.5-3.15*channelFraming)*tight,focus.z+(12.9-1.3*channelFraming)*tight);
-    aim.set(focus.x,.55+homeFraming*.36+channelFraming*.21,focus.z);
+    camera.position.set(focus.x,(8.5-3.15*channelFraming)*tight+floorFollow,focus.z+(12.9-1.3*channelFraming)*tight);
+    aim.set(focus.x,.55+homeFraming*.36+channelFraming*.21+floorFollow,focus.z);
     if(farmFraming>0){
       const position=places.farmIsland;
-      const farmX=T.MathUtils.lerp(position.x-3.2,focus.x,camera.aspect<.9?.1:.2);
-      const farmZ=T.MathUtils.lerp(position.z,focus.z,.42);
+      const farmX=focus.x;
+      const farmZ=focus.z;
       camera.position.set(
         T.MathUtils.lerp(camera.position.x,farmX,farmFraming),
-        T.MathUtils.lerp(camera.position.y,12.2*tight,farmFraming),
-        T.MathUtils.lerp(camera.position.z,farmZ+15.2*tight,farmFraming)
+        T.MathUtils.lerp(camera.position.y,9.2*tight,farmFraming),
+        T.MathUtils.lerp(camera.position.z,farmZ+13.4*tight,farmFraming)
       );
       aim.set(T.MathUtils.lerp(aim.x,farmX,farmFraming),T.MathUtils.lerp(aim.y,.44,farmFraming),
         T.MathUtils.lerp(aim.z,farmZ,farmFraming));
     }
     if(inCottage){
-      const position=places.cottageRoom;
+      const position=player.room==='boutique'?places.boutiqueRoom:places.cottageRoom;
       const x=T.MathUtils.lerp(position.x,player.x,.28);
       camera.position.set(x,4.4*tight,position.z+6.8*tight);
       aim.set(x,.85,position.z-.58);
@@ -1276,18 +1360,15 @@ export function createReef(canvas, places) {
     const following=current&&!reduceMotion?.76:0;
     lumaFollow=reduceMotion?0:T.MathUtils.lerp(lumaFollow,following,smoothing*.60);
     currentMat.uniforms.travelGlow.value=reduceMotion?0:lumaFollow;
-    luma.position.set(
-      T.MathUtils.lerp(jelly.x,player.x+.83,lumaFollow),
-      1.55+Math.sin(t*1.83)*.175,
-      T.MathUtils.lerp(jelly.z,player.z-.72,lumaFollow)
-    );
+    const lumaX=T.MathUtils.lerp(jelly.x,player.x+.83,lumaFollow),lumaZ=T.MathUtils.lerp(jelly.z,player.z-.72,lumaFollow);
+    luma.position.set(lumaX,1.55+Math.sin(t*1.83)*.175+places.floorAt(lumaX,lumaZ),lumaZ);
     luma.rotation.y=Math.sin(t*.58)*.22;
     tendRing.visible=Boolean(tending&&tending.pulse>0);
     if(tending){
-      luma.position.set(tending.x,1.28+Math.sin(t*2)*.12,tending.z);
+      luma.position.set(tending.x,1.28+Math.sin(t*2)*.12+places.floorAt(tending.x,tending.z),tending.z);
       luma.rotation.y=tending.heading;
       if(tendRing.visible){
-        tendRing.position.set(tending.x,.31,tending.z);
+        tendRing.position.set(tending.x,.31+places.floorAt(tending.x,tending.z),tending.z);
         tendRing.scale.setScalar(.27+tending.pulse);
       }
     }
@@ -1296,8 +1377,8 @@ export function createReef(canvas, places) {
       blade.rotation.z=Math.sin(t*1.12+phase)*.074;
       blade.rotation.x=Math.sin(t*.71+phase)*.042;
     }
-    marker.visible=Boolean(quest)&&!current;
-    if(quest) marker.position.set(quest.x,.23,quest.z);
+    marker.visible=false; // quests are switched off for now
+    if(quest) marker.position.set(quest.x,.23+places.floorAt(quest.x,quest.z),quest.z);
     star.position.y=1.0+Math.sin(t*3)*.13;star.rotation.y=t*1.6;
     seed.visible=step===2;seed.rotation.y=t;
     pearlPickup.shell.visible=!review&&step>=2&&!style.pearlFound;
@@ -1317,7 +1398,7 @@ export function createReef(canvas, places) {
       const spot=displaySpots[display];
       fountainPrism.rotation.y=t*.91;
       ripple.scale.setScalar(.14+(t*.47%1)*.52);
-      fountain.position.set(spot.x,0,spot.z);
+      fountain.position.set(spot.x,places.floorAt(spot.x,spot.z),spot.z);
       for(let i=0;i<droplets.length;i++){
         const angle=Math.floor(i/3)/5*tau;
         const phase=(t*.86+i%3/3)%1;
@@ -1335,7 +1416,12 @@ export function createReef(canvas, places) {
         mote.scale.setScalar(step===1||current?1:.52);
       }
     }
-    const inWater=space==='outdoor'&&(player.x<places.farmDock.x-1.9||player.x>-5&&player.x<7.4||Boolean(current));
+    retireFrame++;
+    if(retireFrame===20||retireFrame===240||retireFrame===900||(space!=='farm'&&!oldPlazaRetired)){oldPlazaRetired=true;retireOldPlaza();}
+    if(space!=='farm'){plaza.ensureLoaded();startSeaLife();} // the town and its sea life load once she leaves her Homebase
+    const overPlaza=player.x>=plazaLeft-1&&player.x<24;
+    // The town is a walkable meadow: she only swims over the lagoon, the pond, the open sea beyond it, or on Luma's current.
+    const inWater=space==='outdoor'&&!places.onPlazaFloor(player.x,player.z)||Boolean(current);
     if(current||cooking||Math.hypot(player.vx,player.vz)>.34) fitting=false;
     fittingBlend+=((fitting?1:0)-fittingBlend)*(1-Math.exp(-dt*(reduceMotion?18:5.6)));
     if(avatar){
@@ -1364,11 +1450,11 @@ export function createReef(canvas, places) {
     }else steamClock=0;
     wasCooking=Boolean(cooking);
     bedPulse=Math.max(0,bedPulse-dt*2.4);
-    farmBedGlow.scale.setScalar(1+bedPulse*.22);
+    farmBedGlow.scale.setScalar((1+bedPulse*.22)*places.farmIsland.scale/16);
     props?.update(t);
     juice.update(dt,{reduce:reduceMotion,viewHeight:height,fov:camera.fov});
     furniture.tick(dt);
-    character.position.set(player.x,.28+Math.sin(t*3.4)*.06+(current?Math.sin(t*5)*.12+.24:0),player.z);
+    character.position.set(player.x,.28+floorFollow+Math.sin(t*3.4)*.06+(current?Math.sin(t*5)*.12+.24:0),player.z);
     character.rotation.y=player.heading;
     const swim=Math.min(1,Math.hypot(player.vx,player.vz)/6);
     body.rotation.x=-.12-swim*.38;
@@ -1398,15 +1484,15 @@ export function createReef(canvas, places) {
       zoom=T.MathUtils.lerp(zoom,targetZoom,response);
       if(Math.abs(yaw)+Math.abs(pitch)+Math.abs(zoom-1)>.0001){
         offset.subVectors(camera.position,aim);
-        const distance=Math.max(2.55,offset.length()*zoom);
+        const distance=Math.max(lastSpace==='cottage'?2.55:1.15,offset.length()*zoom);
         const azimuth=Math.atan2(offset.x,offset.z)+yaw;
         const elevation=T.MathUtils.clamp(Math.atan2(offset.y,Math.hypot(offset.x,offset.z))+pitch,.18,1.27);
-        const centered=T.MathUtils.smoothstep(zoom,.27,.76);
+        const centered=T.MathUtils.smoothstep(zoom,.12,.5);
         aim.x=T.MathUtils.lerp(player.x,aim.x,centered);
         aim.y=T.MathUtils.lerp(.79,aim.y,centered);
         aim.z=T.MathUtils.lerp(player.z,aim.z,centered);
         camera.position.copy(aim).add(offset.setFromSphericalCoords(distance,Math.PI/2-elevation,azimuth));
-        camera.position.y=Math.max(1.02,camera.position.y);
+        camera.position.y=Math.max(lastSpace==='cottage'?1.02:.55,camera.position.y);
       }
     }
     const cookingTarget=inCottage&&cooking?1:0;
@@ -1477,8 +1563,28 @@ export function createReef(canvas, places) {
       camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw,pitch,zoom}
     };
   }
+  // Doors: finds the door leaf of whichever building stands at a doorway (a node named like Door, not its frame or handle) and swings it open or shut.
+  const doorSwings=[],doorPoint=new T.Vector3();
+  function swingDoor(x,z,open){
+    let best,bd=4.5;
+    plaza.group.traverse(o=>{
+      if(!/door/i.test(o.name)||/frame|knob|handle|mat|step|sign|window|lantern|light|arch/i.test(o.name))return;
+      o.getWorldPosition(doorPoint);const d=Math.hypot(doorPoint.x-x,doorPoint.z-z);
+      if(d<bd){bd=d;best=o;}
+    });
+    if(!best)return;
+    if(best.userData.closedY===undefined)best.userData.closedY=best.rotation.y;
+    doorSwings.push({node:best,from:best.rotation.y,to:best.userData.closedY+(open?-1.6:0),t:0});
+  }
+  function updateDoors(dt){
+    for(let i=doorSwings.length-1;i>=0;i--){
+      const s=doorSwings[i];s.t=Math.min(1,s.t+dt/.45);const e=s.t*s.t*(3-2*s.t);
+      s.node.rotation.y=s.from+(s.to-s.from)*e;
+      if(s.t>=1)doorSwings.splice(i,1);
+    }
+  }
   return {
-    render,pick,pickFarmBed,hitsWardrobe,hitsKitchen,hitsMoonlacePearl,inspect,setQuality,setFitting:value=>{fitting=value;},
+    swingDoor,updateDoors,render,pick,pickFarmBed,hitsWardrobe,hitsKitchen,hitsMoonlacePearl,inspect,setQuality,setFitting:value=>{fitting=value;},
     rotateCamera,zoomCamera,resetCamera,cameraHeading:()=>yaw,
     prepareArea:area=>regionalArt?.ensure(area),
     dispose(){

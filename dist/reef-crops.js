@@ -14,7 +14,10 @@ export const crops=[
   {id:'glimmermelon',label:'Glimmermelon',name:'Glimmermelons',seconds:2700,waters:2,seed:120,price:400,bloom:'#9fe8ff',leaf:'#3f9f86',shape:'berry'}
 ];
 export const cropById=Object.fromEntries(crops.map(crop=>[crop.id,crop]));
-export const legMs=crop=>crop.seconds*1000/crop.waters/speed;
+let boost=1;
+// Magic growth: the Market can switch every crop to grow this many times faster.
+export const setGrowthBoost=value=>{boost=Math.max(1,Number(value)||1);};
+export const legMs=crop=>crop.seconds*1000/crop.waters/speed/boost;
 
 // Tile stages: 0 bare sand, 1 dug hole, 2 planted and thirsty, 3 growing, 4 ready to harvest.
 export function tileStage(plot,now) {

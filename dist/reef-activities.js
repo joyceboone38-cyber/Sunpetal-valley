@@ -1,8 +1,9 @@
+import { onPlaza } from './reef-plaza-floor.js';
 import { outfits } from './reef-avatar.js';
 import { reefPosterUrl } from './reef-model-loader.js';
 import { reefLayout } from './reef-layout.js';
 import { furnitureCatalog, furnitureById, furnitureRadius, roomFloor } from './reef-furniture.js'; // [sunpetal-shop]
-import { crops, cropById, legMs, tileStage, tileProgress, describeTime } from './reef-crops.js';
+import { crops, cropById, legMs, tileStage, tileProgress, describeTime, setGrowthBoost } from './reef-crops.js';
 
 const makeButton=(label,action)=>{
   const button=document.createElement('button');
@@ -19,7 +20,7 @@ const recipes=[
 ];
 const tabs=['Wardrobe','Garden','Market','Boutique','Home','Kitchen','Explore','Workshop'];
 // Prices in shells. The first outfit is free, and any look you already wear stays yours.
-const outfitPrices={'Sea-Fairy':0};
+const outfitPrices={'Pearl-Potion-Siren':0,'Pearl-Tide-Enchantress':0,'Sea-Fairy':0};
 const shellCap=999999999;
 const starterShells=40;
 const starterSeeds={moonlace:6,starkelp:4};
@@ -71,12 +72,14 @@ export function loadLife() {
     pantry:Object.fromEntries(crops.map(crop=>[crop.id,0])),seeds:{...starterSeeds},seedPick:'',
     packed:{moonlaceTea:0,tideglowStew:0},plots:reefLayout.fieldPlots.map(()=>null),discovered:[],meal:null,
     style:{pearlFound:false,charmMade:false,charmEquipped:false},
-    shells:starterShells,owned:{outfits:[outfits[0].id]},home:[],stash:{}};
+    shells:starterShells,owned:{outfits:outfits.map(o=>o.id)},home:[],stash:{},sirenDefault:true,fastGrow:true};
   try{
     const saved=JSON.parse(localStorage.getItem(storageKey));
     if(saved&&typeof saved==='object'){
       if(outfits.some(outfit=>outfit.id===saved.outfit)) start.outfit=saved.outfit;
+      if(!saved.sirenDefault) start.outfit='Pearl-Potion-Siren'; // the Pearl Potion Siren is the player now
       if(saved.quality==='low'||saved.quality==='high') start.quality=saved.quality;
+      if(saved.fastGrow===false) start.fastGrow=false;
       for(const {id} of crops){
         if(wholeNumber(saved.pantry?.[id])) start.pantry[id]=saved.pantry[id];
       }
@@ -125,6 +128,7 @@ export function loadLife() {
       }
     }
   }catch{}
+  setGrowthBoost(start.fastGrow?20:1);
   return start;
 }
 
@@ -139,8 +143,8 @@ export function connectLife({state,getView,layout,player,walkTo,onOpen,canOpen,c
   let section='Wardrobe',outfitRequest=0,noticeTimer,selectedUid='';
   let lumaButton;
   const landmarks=[
-    {id:'shell',name:'Waterfall Shell Cottage',point:{x:-13.1,z:.21},hint:'Sunpetal Homebase'},
-    {id:'pool',name:'Pearl Tidepool',point:{x:-7.5,z:1.65},hint:'Sunpetal Homebase'},
+    {id:'shell',name:'Seashell Cottage',point:layout.cottageLanding,hint:'Sunpetal Plaza'},
+    {id:'pool',name:'Shell Fountain',point:onPlaza(-9.9,3.4),hint:'Sunpetal Plaza'},
     {id:'shelf',name:'Moonlace Shelf',point:layout.shelf,hint:'Moonlace Reef'},
     {id:'grotto',name:'Glassfin Grotto',point:layout.grotto,hint:'Moonlace Reef'}
   ];
@@ -691,7 +695,7 @@ export function connectLife({state,getView,layout,player,walkTo,onOpen,canOpen,c
     store();
     report('Moonlace Pearl found');
     getView()?.celebrate?.('pearl');
-    note.textContent='Bring your pearl to the Homebase Workshop.';
+    note.textContent='Bring your pearl to the Plaza Workshop.';
     update();
   }
 
@@ -732,7 +736,7 @@ export function connectLife({state,getView,layout,player,walkTo,onOpen,canOpen,c
       :style.pearlFound?'Moonlace Pearl · 1 needed, 1 found':'Moonlace Pearl · 1 needed, 0 found');
     if(style.charmMade)row.append(makeButton('Open Wardrobe',()=>show('Wardrobe')));
     else if(!style.pearlFound)row.append(makeButton('Find pearl',()=>show('Explore')));
-    else if(player.x>=8&&canExploreMoonlace())row.append(makeButton('Return to Homebase',()=>{
+    else if(player.x>=8&&canExploreMoonlace())row.append(makeButton('Return to the Plaza',()=>{
       panel.close();
       travelTo('home');
     }));
@@ -791,6 +795,23 @@ export function connectLife({state,getView,layout,player,walkTo,onOpen,canOpen,c
   function market() {
     infoLine('You have '+state.shells.toLocaleString()+' shells. Seeds cost shells, and everything you grow sells for more.');
     const seeds=atStall('seeds'),selling=atStall('sell');
+    heading('Magic growth');
+    {
+      const row=give('Fast growth · '+(state.fastGrow?'ON':'OFF'),state.fastGrow?'Every crop grows 20 times faster.':'Crops grow at their normal pace.');
+      const group=document.createElement('div');group.className='life-row-actions';
+      group.append(makeButton(state.fastGrow?'Turn off':'Turn on',()=>{state.fastGrow=!state.fastGrow;setGrowthBoost(state.fastGrow?20:1);store();show('Market');}));
+      row.append(group);content.append(row);
+      const tonic=give('Growth Tonic · 40 shells','Instantly ripens every planted crop in your garden.');
+      const tg=document.createElement('div');tg.className='life-row-actions';
+      const tb=makeButton('Buy and use',()=>{
+        if(state.shells<40)return;
+        let ripened=0;
+        state.plots.forEach(plot=>{const crop=plot?.crop&&cropById[plot.crop];if(crop&&tileStage(plot,Date.now())!==4){plot.watered=crop.waters;plot.until=0;ripened++;}});
+        if(!ripened){note.textContent='Nothing planted to ripen.';report(note.textContent);return;}
+        state.shells-=40;store();note.textContent='Growth Tonic used. '+ripened+' crop'+(ripened>1?'s':'')+' ripened.';report(note.textContent);show('Market');
+      });
+      tb.disabled=state.shells<40;tg.append(tb);tonic.append(tg);content.append(tonic);
+    }
     heading('Seeds');
     if(!seeds)stallRoute('seeds','Walk to the Seed Stall');
     for(const crop of crops){
@@ -800,9 +821,11 @@ export function connectLife({state,getView,layout,player,walkTo,onOpen,canOpen,c
       group.className='life-row-actions';
       const one=makeButton('Buy 1',()=>buySeed(crop,1));
       const five=makeButton('Buy 5',()=>buySeed(crop,5));
+      const many=makeButton('Buy 25',()=>buySeed(crop,25));
+      many.disabled=!seeds||state.shells<crop.seed*25;
       one.disabled=!seeds||state.shells<crop.seed;
       five.disabled=!seeds||state.shells<crop.seed*5;
-      group.append(one,five);
+      group.append(one,five,many);
       row.append(group);
       content.append(row);
     }

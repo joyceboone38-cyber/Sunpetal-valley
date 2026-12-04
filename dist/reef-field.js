@@ -3,6 +3,7 @@
 // field reads clearly on a phone screen.
 import * as T from './vendor/three.module.min.js';
 import { crops, cropById } from './reef-crops.js';
+import { loadReefModel } from './reef-model-loader.js';
 
 const pi=Math.PI;
 const half=.71;
@@ -41,8 +42,9 @@ export function createField(parent,plots,origin,options={}) {
   ripple.rotateZ(pi/2);
   const holeGeometry=new T.SphereGeometry(1,16,10);
   const crumb=new T.SphereGeometry(1,8,6);
-  const sand=new T.MeshStandardMaterial({color:'#dd86ac',roughness:.97,emissive:'#ff8fb8',emissiveIntensity:.05});
-  const sandAlt=new T.MeshStandardMaterial({color:'#d77da5',roughness:.97,emissive:'#ff8fb8',emissiveIntensity:.05});
+  const sand=new T.MeshStandardMaterial({color:'#5e3f2a',roughness:.97});
+  const sandAlt=new T.MeshStandardMaterial({color:'#573925',roughness:.97});
+  const bedStone=new T.MeshStandardMaterial({color:'#8c867a',roughness:.9,flatShading:true});
   const addedTile=new T.MeshStandardMaterial({color:'#7d4f38',roughness:.92});
   const panelMaterial=new T.MeshStandardMaterial({color:'#6b4130',roughness:.95});
   const goldMaterial=new T.MeshStandardMaterial({color:'#f0cf7a',roughness:.3,metalness:.65,emissive:'#b8842a',emissiveIntensity:.25});
@@ -67,9 +69,9 @@ export function createField(parent,plots,origin,options={}) {
     harvest:new T.MeshBasicMaterial({color:'#ffe08a'})
   };
   const bits=[];
-  const furrow=new T.MeshStandardMaterial({color:'#cc7a9c',roughness:.98});
-  const soil=new T.MeshStandardMaterial({color:'#6e3447',roughness:.95});
-  const soilWet=new T.MeshStandardMaterial({color:'#4f2338',roughness:.8});
+  const furrow=new T.MeshStandardMaterial({color:'#3f2616',roughness:.98});
+  const soil=new T.MeshStandardMaterial({color:'#2e1b10',roughness:.95});
+  const soilWet=new T.MeshStandardMaterial({color:'#1f120a',roughness:.8});
   const stemGeometry=new T.CylinderGeometry(.025,.035,.5,6);
   const leafGeometry=new T.SphereGeometry(1,10,7);
   const bladeGeometry=new T.ConeGeometry(.07,.62,6);
@@ -92,24 +94,31 @@ export function createField(parent,plots,origin,options={}) {
     group.add(root);
     if(!overlay){
       const base=new T.Mesh(tileGeometry,(index+Math.floor(index/6))%2?sand:sandAlt);
+      base.userData.oldSoil=true;
       base.position.y=.02;
       base.receiveShadow=true;
       root.add(base);
+      // A stone border round each soil bed, like a raised garden bed.
+      for(const [bx,bz,bw,bd] of [[0,-half-.04,half*2+.28,.16],[0,half+.04,half*2+.28,.16],[-half-.04,0,.16,half*2],[half+.04,0,.16,half*2]]){
+        const stone=new T.Mesh(new T.BoxGeometry(bw,.17,bd),bedStone);
+        stone.position.set(bx,.09,bz);stone.receiveShadow=true;stone.userData.oldSoil=true;root.add(stone);
+      }
       for(const z of [-.34,.34]){
         const line=new T.Mesh(ripple,furrow);
-        line.position.set(0,top+.004,z);
+        line.position.set(0,top+.004,z);line.userData.oldSoil=true;
         root.add(line);
       }
     }else{
       // Every plot gets the same rich soil tile, with a gold ring, pearl petals and corner studs.
       var tileMesh=new T.Mesh(tileGeometry,addedTile);
       const tile=tileMesh;
+      tile.userData.oldSoil=true;
       tile.scale.set(1.04,.5,1.04);
       tile.position.y=top-.06;
       tile.receiveShadow=true;
       root.add(tile);
       const panel=new T.Mesh(panelGeometry,panelMaterial);
-      panel.position.y=top-.012;
+      panel.position.y=top-.012;panel.userData.oldSoil=true;
       root.add(panel);
       const marker=new T.Group();
       marker.position.y=top+.004;
@@ -189,8 +198,40 @@ export function createField(parent,plots,origin,options={}) {
     drop.scale.setScalar(1.7);
     drop.visible=false;
     root.add(drop);
-    return {root,hole,dirt,plant,stem,leaves,blades,bloom,drop,tileMesh:overlay?tileMesh:undefined,ripeGlow:overlay?ripeGlow:undefined,shown:undefined,pop:undefined,crop:undefined};
+    return {root,soilMesh:undefined,hole,dirt,plant,stem,leaves,blades,bloom,drop,tileMesh:overlay?tileMesh:undefined,ripeGlow:overlay?ripeGlow:undefined,shown:undefined,pop:undefined,crop:undefined};
   });
+
+  // Joyce's soil patch from the Cottage Home Lot is the look for every farming plot: mounded furrows with pebbles.
+  loadReefModel('./environment/props/soil-plot.glb').then(({scene:model})=>{
+    const src=model.clone(true);
+    const box=new T.Box3().setFromObject(src),size=box.getSize(new T.Vector3());
+    const k=(half*2*.98)/Math.max(size.x,size.z,1e-6);
+    // The patch is sunk into the ground so its mounds sit low, and the seedlings and holes rise from the top of the furrows.
+    const hh=size.y*k*1.05,sink=hh*.42,rise=top-.03-sink+hh*.62;
+    tiles.forEach(tile=>{
+      const holder=new T.Group();
+      const part=src.clone(true);
+      part.scale.set(k,k*1.05,k);
+      part.position.set(-(box.min.x+box.max.x)/2*k,top-.03-sink-box.min.y*k*1.05,-(box.min.z+box.max.z)/2*k);
+      holder.add(part);
+      holder.rotation.y=(Math.round(Math.random()*3))*pi/2;
+      part.traverse(o=>{
+        if(!o.isMesh)return;
+        o.receiveShadow=true;
+        o.material=o.material.clone();
+        o.material.color?.setScalar(.82);
+        // Hide the sprout that comes with the patch so the crops we grow are the only plants.
+        o.material.onBeforeCompile=sh=>{
+          sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(diffuseColor.g>diffuseColor.r*1.03&&diffuseColor.g>diffuseColor.b*1.2)discard;');
+        };
+        o.material.customProgramCacheKey=()=>'soilnosprout';
+        tile.soilMesh=o;
+      });
+      tile.plant.position.y=rise;tile.hole.position.y=rise-.02;if(tile.ripeGlow)tile.ripeGlow.position.y=rise+.02;
+      tile.root.children.filter(c=>c.userData.oldSoil).forEach(c=>{c.visible=false;});
+      tile.root.add(holder);
+    });
+  }).catch(()=>{});
 
   function buildBloom(tile,crop) {
     tile.bloom.clear();
@@ -239,6 +280,7 @@ export function createField(parent,plots,origin,options={}) {
 
   function apply(tile,{s,c,p}) {
     if(tile.tileMesh)tile.tileMesh.material=s===3?wetTile:addedTile;
+    if(tile.soilMesh)tile.soilMesh.material.color.setScalar(s===3?.52:1);
     if(tile.ripeGlow)tile.ripeGlow.visible=s===4;
     const crop=cropById[c];
     tile.hole.visible=s>=1;
